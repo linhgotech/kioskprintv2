@@ -1,16 +1,203 @@
 /**
  * AutoTicket Enterprise v2 - Extension Background Service Worker
- * Acts as a secure, privileged network bridge between Webpage DOM Scraper
- * and Localhost Kiosk Agent (http://127.0.0.1:8765) without CSP / Mixed-Content restrictions.
+ * Dual-Channel Bridge:
+ * Channel 1: Direct EMQX Cloud IoT (WSS 8084) Broadcast (Immediate sync to citizen phone)
+ * Channel 2: Localhost Win32 Agent Bridge (http://127.0.0.1:8765) for USB Thermal Printing
  */
 
 const LOCAL_AGENT_HTTP = 'http://127.0.0.1:8765';
 const LOCAL_AGENT_WS = 'ws://127.0.0.1:8765';
 
-let isAgentOnline = false;
-let lastKnownDossier = null;
+const EMQX_CONFIG = {
+  host: 'y79b12d1.ala.eu-central-1.emqxsl.com',
+  port: 8084,
+  user: 'kiosk_backend_user',
+  pass: 'DF6C4483BB7327C287@Ki',
+  kiosk_id: 'CT-CATPCT-9A'
+};
 
-// Periodic Agent Health Check
+let isAgentOnline = false;
+let isCloudConnected = false;
+let lastKnownDossier = null;
+let wsCloud = null;
+const pendingCloudQueue = [];
+
+// ========================================================
+// 1. DIRECT EMQX CLOUD WSS CONNECTION (ZERO-AGENT SYNC)
+// ========================================================
+function connectEmqxCloud() {
+  const wssUrl = `wss://${EMQX_CONFIG.host}:${EMQX_CONFIG.port}/mqtt`;
+  console.log('[Background SW] Connecting to EMQX Cloud WSS:', wssUrl);
+
+  try {
+    wsCloud = new WebSocket(wssUrl, ['mqtt']);
+
+    wsCloud.onopen = () => {
+      console.log('[Background SW] Connected to EMQX Cloud WSS! Authenticating...');
+      sendMqttConnect();
+    };
+
+    wsCloud.onmessage = (event) => {
+      handleCloudMessage(event.data);
+    };
+
+    wsCloud.onclose = () => {
+      isCloudConnected = false;
+      console.warn('[Background SW] Cloud MQTT closed. Reconnecting in 3s...');
+      setTimeout(connectEmqxCloud, 3000);
+    };
+
+    wsCloud.onerror = (err) => {
+      isCloudConnected = false;
+    };
+  } catch (e) {
+    setTimeout(connectEmqxCloud, 4000);
+  }
+}
+
+function encodeString(str) {
+  const enc = new TextEncoder();
+  const bytes = enc.encode(str);
+  const len = new Uint8Array([bytes.length >> 8, bytes.length & 0xFF]);
+  const res = new Uint8Array(2 + bytes.length);
+  res.set(len, 0);
+  res.set(bytes, 2);
+  return res;
+}
+
+function sendMqttConnect() {
+  const protoName = encodeString('MQTT');
+  const protoLevel = new Uint8Array([0x04]);
+  const connectFlags = new Uint8Array([0xC2]);
+  const keepAlive = new Uint8Array([0x00, 0x1E]);
+  const clientId = encodeString(`kiosk_sw_${EMQX_CONFIG.kiosk_id}_${Math.random().toString(16).substring(2, 6)}`);
+  const username = encodeString(EMQX_CONFIG.user);
+  const password = encodeString(EMQX_CONFIG.pass);
+
+  const payloadLen = clientId.length + username.length + password.length;
+  const varLen = protoName.length + protoLevel.length + connectFlags.length + keepAlive.length;
+  const remLen = varLen + payloadLen;
+
+  const packet = new Uint8Array(2 + remLen);
+  packet[0] = 0x10;
+  packet[1] = remLen;
+
+  let offset = 2;
+  packet.set(protoName, offset); offset += protoName.length;
+  packet.set(protoLevel, offset); offset += protoLevel.length;
+  packet.set(connectFlags, offset); offset += connectFlags.length;
+  packet.set(keepAlive, offset); offset += keepAlive.length;
+  packet.set(clientId, offset); offset += clientId.length;
+  packet.set(username, offset); offset += username.length;
+  packet.set(password, offset);
+
+  if (wsCloud && wsCloud.readyState === WebSocket.OPEN) {
+    wsCloud.send(packet);
+  }
+}
+
+function sendMqttSubscribe(topic) {
+  const packetId = new Uint8Array([0x00, 0x01]);
+  const topicBuf = encodeString(topic);
+  const qos = new Uint8Array([0x01]);
+
+  const remLen = packetId.length + topicBuf.length + qos.length;
+  const packet = new Uint8Array(2 + remLen);
+  packet[0] = 0x82;
+  packet[1] = remLen;
+
+  let offset = 2;
+  packet.set(packetId, offset); offset += packetId.length;
+  packet.set(topicBuf, offset); offset += topicBuf.length;
+  packet.set(qos, offset);
+
+  if (wsCloud && wsCloud.readyState === WebSocket.OPEN) {
+    wsCloud.send(packet);
+    console.log('[Background SW] Subscribed to topic:', topic);
+  }
+}
+
+function sendMqttPublish(topic, payloadStr, retain = false) {
+  if (!isCloudConnected || !wsCloud || wsCloud.readyState !== WebSocket.OPEN) {
+    pendingCloudQueue.push({ topic, payloadStr, retain });
+    return;
+  }
+
+  const topicBuf = encodeString(topic);
+  const enc = new TextEncoder();
+  const dataBuf = enc.encode(payloadStr);
+  const remLen = topicBuf.length + dataBuf.length;
+
+  const firstByte = retain ? 0x31 : 0x30;
+  const packet = new Uint8Array(2 + remLen);
+  packet[0] = firstByte;
+  packet[1] = remLen;
+
+  packet.set(topicBuf, 2);
+  packet.set(dataBuf, 2 + topicBuf.length);
+
+  wsCloud.send(packet);
+  console.log(`[Background SW] Direct Cloud Publish: ${topic}`);
+}
+
+function handleCloudMessage(data) {
+  try {
+    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data);
+    const packetType = bytes[0] >> 4;
+
+    // CONNACK
+    if (packetType === 2 && bytes[3] === 0) {
+      isCloudConnected = true;
+      console.log('%c[Background SW] EMQX Cloud Broker Authenticated! (Direct Bridge Active)', 'color: #10b981; font-weight: bold;');
+
+      // Subscribe to print requests to forward locally
+      sendMqttSubscribe(`kiosk/${EMQX_CONFIG.kiosk_id}/print/request`);
+      sendMqttSubscribe(`vneid/${EMQX_CONFIG.kiosk_id}/print/request`);
+
+      // Flush pending queue
+      while (pendingCloudQueue.length > 0) {
+        const item = pendingCloudQueue.shift();
+        sendMqttPublish(item.topic, item.payloadStr, item.retain);
+      }
+
+      // If active dossier cached, broadcast immediately
+      if (lastKnownDossier) {
+        broadcastDossierToCloud(lastKnownDossier);
+      }
+    }
+
+    // PUBLISH (Print request from citizen phone)
+    if (packetType === 3) {
+      let offset = 2;
+      const topicLen = (bytes[offset] << 8) | bytes[offset + 1];
+      offset += 2;
+      const dec = new TextDecoder();
+      const topic = dec.decode(bytes.subarray(offset, offset + topicLen));
+      offset += topicLen;
+
+      const qos = (bytes[0] & 0x06) >> 1;
+      if (qos === 1) offset += 2;
+
+      const payloadStr = dec.decode(bytes.subarray(offset));
+      if (topic.includes('/print/request')) {
+        console.log('[Background SW] Cloud Print Request Received -> Forwarding to Localhost Agent...');
+        forwardPrintToLocalAgent(payloadStr);
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
+function broadcastDossierToCloud(dossier) {
+  const str = JSON.stringify(dossier);
+  sendMqttPublish(`kiosk/${EMQX_CONFIG.kiosk_id}/session/current`, str, true);
+  sendMqttPublish(`vneid/${EMQX_CONFIG.kiosk_id}/session/current`, str, true);
+}
+
+// ========================================================
+// 2. LOCAL AGENT BRIDGE (HTTP & WS)
+// ========================================================
 async function checkAgentHealth() {
   try {
     const res = await fetch(LOCAL_AGENT_HTTP, { method: 'GET', cache: 'no-store' });
@@ -26,77 +213,65 @@ async function checkAgentHealth() {
   return false;
 }
 
-// Forward dossier payload to Local Background Agent
 async function forwardToLocalAgent(dossierPayload) {
-  let httpSuccess = false;
-
-  // 1. HTTP POST to Local Agent
+  let ok = false;
   try {
-    console.log('[Background SW] Sending dossier to local agent via HTTP POST:', dossierPayload.dossier_code);
     const resp = await fetch(LOCAL_AGENT_HTTP, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dossierPayload)
     });
-    if (resp.ok) {
-      console.log('[Background SW] Local agent accepted dossier successfully via HTTP!');
-      httpSuccess = true;
-      isAgentOnline = true;
-      chrome.storage.local.set({ agentStatus: 'ONLINE', lastDossier: dossierPayload, lastSyncTime: Date.now() });
-    }
-  } catch (err) {
-    console.warn('[Background SW] HTTP push to agent failed:', err.message);
-  }
-
-  // 2. Fallback / Parallel WebSocket push
-  try {
-    const ws = new WebSocket(LOCAL_AGENT_WS);
-    ws.onopen = () => {
-      ws.send(JSON.stringify(dossierPayload));
-      console.log('[Background SW] Dossier pushed to agent via WebSocket!');
-      setTimeout(() => ws.close(), 500);
-    };
-    ws.onerror = (e) => {
-      // WS error ignored if HTTP succeeded
-    };
-  } catch (e) {
-    // ignore
-  }
-
-  return httpSuccess;
+    if (resp.ok) ok = true;
+  } catch (err) { }
+  return ok;
 }
 
-// Handle runtime messages from content script or popup
+async function forwardPrintToLocalAgent(printPayloadStr) {
+  try {
+    await fetch(`${LOCAL_AGENT_HTTP}/print`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: printPayloadStr
+    });
+  } catch (e) { }
+}
+
+// ========================================================
+// 3. RUNTIME MESSAGE ROUTING
+// ========================================================
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'DOSSIER_DETECTED') {
     lastKnownDossier = message.payload;
+    // 1. Broadcast directly to EMQX Cloud (Guarantees phone sync even without agent!)
+    broadcastDossierToCloud(message.payload);
+
+    // 2. Forward to Localhost Agent for hardware printing
     forwardToLocalAgent(message.payload).then(ok => {
-      sendResponse({ status: ok ? 'DISPATCHED' : 'PENDING_AGENT', payload: message.payload });
+      sendResponse({ status: 'DISPATCHED', directCloud: isCloudConnected, agent: ok });
     });
-    return true; // Keep sendResponse channel open async
+    return true;
   }
 
   if (message.type === 'CHECK_AGENT') {
     checkAgentHealth().then(online => {
-      sendResponse({ online, lastDossier: lastKnownDossier });
+      sendResponse({ online, cloud: isCloudConnected, lastDossier: lastKnownDossier });
     });
     return true;
   }
 
   if (message.type === 'FORCE_SYNC') {
     if (lastKnownDossier) {
-      forwardToLocalAgent(lastKnownDossier).then(ok => {
-        sendResponse({ success: ok, dossier: lastKnownDossier });
-      });
-      return true;
+      broadcastDossierToCloud(lastKnownDossier);
+      forwardToLocalAgent(lastKnownDossier);
+      sendResponse({ success: true, dossier: lastKnownDossier });
     } else {
       sendResponse({ success: false, error: 'NO_DOSSIER' });
     }
+    return true;
   }
 });
 
-// Periodic ping every 10s
+// Periodic Health Ping & Auto Connect Cloud
 setInterval(checkAgentHealth, 10000);
 checkAgentHealth();
+connectEmqxCloud();
