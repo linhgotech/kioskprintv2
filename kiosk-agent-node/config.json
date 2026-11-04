@@ -1,0 +1,14 @@
+{
+  "kiosk_id": "HN-HK-01",
+  "secret_key": "SECRET_KEY_HN_HK_01_SECURE_982341",
+  "agency": "Công an Phường Hàng Bài, Q. Hoàn Kiếm, TP. Hà Nội",
+  "station_name": "Kiosk 01 - Tiếp nhận Hồ sơ Dịch vụ công",
+  "printer_name": "POS-80",
+  "emqx": {
+    "host": "y79b12d1.ala.eu-central-1.emqxsl.com",
+    "port": 8883,
+    "user": "kiosk_backend_user",
+    "pass": "DF6C4483BB7327C287@Ki"
+  },
+  "local_ws_port": 8765
+}
