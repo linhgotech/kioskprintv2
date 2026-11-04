@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "VNeID AutoTicket - DOM Scraper & Cloud Bridge",
+  "version": "2.0.0",
+  "description": "Silent DOM Scraper bridging Kiosk Public Service Portal to Background Agent and Cloud IoT",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "*://*.dichvucong.gov.vn/*",
+    "*://*.bocongan.gov.vn/*",
+    "*://*/motcua/*",
+    "*://*/dvc/*",
+    "*://127.0.0.1/*",
+    "*://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "VNeID AutoTicket Scraper Status"
+  }
+}

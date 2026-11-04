@@ -1,0 +1,24 @@
+# ==============================================================================
+# VNeID AutoTicket Enterprise v2 - Render.com Blueprint Specification
+# Deploy Backend API & Cloud Hub to Render
+# ==============================================================================
+
+services:
+  - type: web
+    name: vneid-autoticket-backend
+    runtime: node
+    region: singapore # High speed & low latency for Vietnam
+    plan: free
+    branch: main
+    buildCommand: cd server && npm install
+    startCommand: cd server && node server.js
+    healthCheckPath: /api/kiosks
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: DATABASE_URL
+        sync: false # Fill in your Supabase connection string from Supabase Settings -> Database

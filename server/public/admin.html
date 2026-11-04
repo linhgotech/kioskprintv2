@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="vi" class="h-full bg-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNeID AutoTicket Enterprise v2 - Trung Tâm Quản Trị Tập Trung (Admin Hub)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Paho MQTT WSS CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <!-- CryptoJS for client-side HMAC generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+  <style>
+    /* A6 Label Print Styling (105mm x 148mm) */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printLabelContainer, #printLabelContainer * {
+        visibility: visible;
+      }
+      #printLabelContainer {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 105mm;
+        height: 148mm;
+        margin: 0;
+        padding: 6mm;
+        background: white !important;
+        color: black !important;
+        box-shadow: none !important;
+        border: 2px solid #000;
+        page-break-after: always;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
+      
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center font-bold text-white text-lg shadow-md">
+          VN
+        </div>
+        <div>
+          <h1 class="text-lg font-black tracking-wide flex items-center space-x-2">
+            <span>VNeID AutoTicket Control Hub</span>
+            <span class="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Enterprise v2</span>
+          </h1>
+          <p class="text-xs text-slate-400">Hạ tầng Cloud IoT Giám sát Trạm In Nhiệt Không Chạm</p>
+        </div>
+      </div>
+
+      <!-- Live Broker Status Indicator & Settings -->
+      <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-2 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
+          <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="cloudStatusText" class="text-xs font-mono text-slate-300">EMQX Connecting...</span>
+        </div>
+        <button onclick="openCloudSettingsModal()" title="Cài đặt kết nối Cloud & Backend" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+        </button>
+        <button onclick="refreshData()" title="Làm mới dữ liệu" class="p-2 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-8">
+      <button onclick="switchTab('monitor')" id="tab-btn-monitor" class="tab-btn py-4 px-1 border-b-2 border-red-600 font-bold text-sm text-red-600 flex items-center space-x-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+        <span>Giám Sát Mạng Lưới (Live Grid)</span>
+      </button>
+      <button onclick="switchTab('qrstudio')" id="tab-btn-qrstudio" class="tab-btn py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+        <span>Xưởng Tem Nhãn & QR Ký Số (QR Studio)</span>
+      </button>
+      <button onclick="switchTab('analytics')" id="tab-btn-analytics" class="tab-btn py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+        <span>Báo Cáo & Thống Kê Sản Lượng</span>
+      </button>
+      <button onclick="switchTab('manage')" id="tab-btn-manage" class="tab-btn py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-slate-800 flex items-center space-x-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+        <span>Quản Lý Danh Sách Trạm</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ======================================================== -->
+    <!-- TAB 1: LIVE MONITOR GRID                                 -->
+    <!-- ======================================================== -->
+    <section id="tab-monitor" class="space-y-6">
+      
+      <!-- Top Quick Status Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase">Tổng Số Kiosk</p>
+            <p class="text-2xl font-black text-slate-800" id="statTotalKiosks">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            🏢
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase">Đang Trực Tuyến (Online)</p>
+            <p class="text-2xl font-black text-emerald-600" id="statOnlineKiosks">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+            ●
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase">Tổng Phiếu In Thành Công</p>
+            <p class="text-2xl font-black text-red-600" id="statTotalPrints">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-red-50 text-red-600 flex items-center justify-center font-bold">
+            🖨️
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase">Tỷ Lệ Thành Công</p>
+            <p class="text-2xl font-black text-indigo-600" id="statSuccessRate">100.0%</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+            ✓
+          </div>
+        </div>
+      </div>
+
+      <!-- Kiosk Station Live Grid -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-800">Trạng Thái Toàn Bộ Trạm Kiosk (Real-time Telemetry)</h2>
+          <span class="text-xs text-slate-500">Tự động cập nhật qua MQTT WSS (Topic: <code class="font-mono text-red-600">vneid/+/telemetry</code>)</span>
+        </div>
+        <div class="p-6">
+          <div id="kioskGridContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Dynamically injected Kiosk Cards -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 2: QR STUDIO & A6 LABEL MAKER                        -->
+    <!-- ======================================================== -->
+    <section id="tab-qrstudio" class="hidden space-y-6">
+      
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Controls Column -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+          <h2 class="text-base font-bold text-slate-800 flex items-center space-x-2">
+            <span>Sinh Mã QR Ký Số & Tem Dán Kiosk</span>
+          </h2>
+          <p class="text-xs text-slate-500">
+            Mã QR được nhúng chữ ký số thời gian <b>HMAC-SHA256</b> với khóa bí mật riêng của từng trạm, chỉ có hiệu lực mở phiên in trong vòng 60 giây.
+          </p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Trạm Kiosk Cần Xuất Tem:</label>
+              <select id="qrSelectKiosk" onchange="onSelectKioskForQr()" class="w-full text-sm border-slate-300 rounded-lg shadow-sm focus:border-red-500 focus:ring-red-500">
+                <!-- Dynamically populated -->
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Domain WebClient:</label>
+              <input type="text" id="qrBaseUrl" value="https://lamthutuc.vn" class="w-full text-sm font-mono border-slate-300 rounded-lg shadow-sm">
+            </div>
+
+            <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Kiosk ID:</span>
+                <span class="font-mono font-bold" id="qrKioskIdText">--</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Trạm:</span>
+                <span class="font-medium text-slate-800" id="qrKioskNameText">--</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Secret Key:</span>
+                <span class="font-mono text-[11px] text-red-600 truncate max-w-[200px]" id="qrKioskSecretText">--</span>
+              </div>
+            </div>
+
+            <div class="flex space-x-3 pt-2">
+              <button onclick="generateDynamicQr()" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
+                Tạo Link & Mã QR Mới
+              </button>
+              <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                <span>In Tem A6</span>
+              </button>
+            </div>
+
+            <!-- Signed URL Display -->
+            <div class="pt-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">URL Đã Ký Số (HMAC-SHA256 Signed Link):</label>
+              <textarea id="qrGeneratedUrl" readonly rows="3" class="w-full text-xs font-mono bg-slate-50 text-slate-600 p-2.5 rounded-lg border border-slate-200 select-all"></textarea>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Preview Column: Standard A6 Thermal / Sticker Label -->
+        <div class="lg:col-span-7 flex flex-col items-center justify-start">
+          
+          <div class="text-xs text-slate-500 font-semibold mb-3 flex items-center space-x-2">
+            <span>XEM TRƯỚC TEM DÁN KHỔ A6 CHUẨN IN ẤN (105mm x 148mm):</span>
+          </div>
+
+          <!-- Printable A6 Box -->
+          <div id="printLabelContainer" class="w-[360px] min-h-[500px] bg-white border-2 border-red-700 rounded-2xl shadow-xl p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+            
+            <!-- Top National Header -->
+            <div class="w-full border-b border-red-200 pb-3">
+              <div class="w-12 h-12 mx-auto rounded-full bg-red-600 text-yellow-300 flex items-center justify-center font-black text-xl mb-1 shadow">
+                ★
+              </div>
+              <p class="text-[10px] font-bold tracking-wider text-slate-800 uppercase">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
+              <p class="text-[9px] text-slate-600 font-semibold mb-1">Độc lập - Tự do - Hạnh phúc</p>
+              <div class="w-16 h-0.5 bg-red-600 mx-auto"></div>
+              <h3 class="text-sm font-black text-red-700 mt-2 uppercase tracking-tight" id="labelAgency">CÔNG AN PHƯỜNG HÀNG BÀI</h3>
+              <p class="text-[11px] font-bold text-slate-700" id="labelKioskName">Kiosk 01 - Tiếp nhận Hồ sơ</p>
+            </div>
+
+            <!-- Mid Section: QR Code Box -->
+            <div class="my-4 flex flex-col items-center justify-center">
+              <div class="p-3 bg-white border-4 border-slate-800 rounded-2xl shadow-sm">
+                <div id="qrcodeCanvas"></div>
+              </div>
+              <span class="text-[10px] text-red-600 font-bold mt-2 font-mono">QUÉT MÃ ĐỂ MỞ PHIÊN IN NHIỆT</span>
+            </div>
+
+            <!-- Bottom Section: Citizen Instructions -->
+            <div class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-left space-y-1.5 text-[10px]">
+              <div class="flex items-center space-x-2">
+                <span class="w-4 h-4 rounded-full bg-red-600 text-white font-bold flex items-center justify-center text-[9px]">1</span>
+                <span class="text-slate-700 font-medium">Mở Camera / Zalo quét mã QR ở trên</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                <span class="w-4 h-4 rounded-full bg-red-600 text-white font-bold flex items-center justify-center text-[9px]">2</span>
+                <span class="text-slate-700 font-medium">Kiểm tra thông tin & bấm "In Phiếu" trên điện thoại</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                <span class="w-4 h-4 rounded-full bg-red-600 text-white font-bold flex items-center justify-center text-[9px]">3</span>
+                <span class="text-slate-700 font-medium">Nhận phiếu tiếp nhận tại khay in Kiosk</span>
+              </div>
+            </div>
+
+            <!-- Footer Badge -->
+            <div class="w-full pt-2 flex items-center justify-between text-[8px] text-slate-400 font-mono">
+              <span id="labelKioskId">HN-HK-01</span>
+              <span>VNeID AutoTicket Enterprise v2</span>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 3: ANALYTICS & REPORTS                               -->
+    <!-- ======================================================== -->
+    <section id="tab-analytics" class="hidden space-y-6">
+      
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Hourly Production Chart -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800 mb-4">Sản Lượng In Theo Giờ Trong Ngày</h3>
+          <div class="h-64">
+            <canvas id="hourlyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Station Comparison Chart -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800 mb-4">Tỷ Lệ Hoàn Thành Theo Từng Trạm Kiosk</h3>
+          <div class="h-64">
+            <canvas id="stationChart"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Detail Table -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800">Bảng Tổng Hợp Hoạt Động Theo Trạm Kiosk</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+              <tr>
+                <th class="px-6 py-3">Mã Trạm</th>
+                <th class="px-6 py-3">Tên Kiosk</th>
+                <th class="px-6 py-3">Trạng Thái</th>
+                <th class="px-6 py-3 text-right">Tổng Lượt In</th>
+                <th class="px-6 py-3 text-right">Thành Công</th>
+                <th class="px-6 py-3 text-right">Tỷ Lệ</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsTableBody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 4: KIOSK FLEET MANAGEMENT                            -->
+    <!-- ======================================================== -->
+    <section id="tab-manage" class="hidden space-y-6">
+      
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Cấu Hình Danh Sách Trạm Kiosk</h2>
+            <p class="text-xs text-slate-500">Cấp phát mã trạm, đơn vị hành chính và Secret Key mã hóa HMAC</p>
+          </div>
+          <button onclick="openAddKioskModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg text-sm shadow transition flex items-center space-x-1.5">
+            <span>+ Thêm Trạm Mới</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+              <tr>
+                <th class="px-6 py-3">Mã Kiosk</th>
+                <th class="px-6 py-3">Tên Trạm</th>
+                <th class="px-6 py-3">Cơ Quan Tiếp Nhận</th>
+                <th class="px-6 py-3">Secret Key (HMAC)</th>
+                <th class="px-6 py-3">Máy In USB</th>
+                <th class="px-6 py-3 text-center">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="kioskManageTableBody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Modal: Add / Edit Kiosk -->
+  <div id="kioskModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-slate-800" id="modalTitle">Thêm Trạm Kiosk Mới</h3>
+      
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Mã Trạm (Kiosk ID):</label>
+          <input type="text" id="modalKioskId" placeholder="VD: HN-HK-01" class="w-full text-sm font-mono border-slate-300 rounded-lg">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tên Trạm Kiosk:</label>
+          <input type="text" id="modalKioskName" placeholder="VD: Kiosk 01 - Tiếp nhận Hồ sơ" class="w-full text-sm border-slate-300 rounded-lg">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cơ Quan Tiếp Nhận:</label>
+          <input type="text" id="modalKioskAgency" placeholder="VD: Công an Phường Hàng Bài, Q. Hoàn Kiếm" class="w-full text-sm border-slate-300 rounded-lg">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tên Máy In USB (Windows Printer Name):</label>
+          <input type="text" id="modalKioskPrinter" placeholder="VD: POS-80 hoặc Xprinter XP-N160I" class="w-full text-sm border-slate-300 rounded-lg">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Secret Key (Để trống để tự sinh ngẫu nhiên):</label>
+          <input type="text" id="modalKioskSecret" placeholder="Tự sinh nếu để trống" class="w-full text-xs font-mono border-slate-300 rounded-lg">
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-3 pt-3">
+        <button onclick="closeKioskModal()" class="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-sm font-semibold">
+          Hủy
+        </button>
+        <button onclick="saveKioskFromModal()" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold shadow">
+          Lưu Trạm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cloud & Backend Settings -->
+  <div id="cloudSettingsModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-base font-bold text-slate-800">Cấu Hình Kết Nối EMQX Cloud & Backend API</h3>
+        <button onclick="closeCloudSettingsModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div class="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-xl">
+          <p class="font-bold">Đồng bộ Đám mây (Render + Vercel + Supabase):</p>
+          <p class="mt-0.5">Khi chạy Frontend trên Vercel, hãy điền domain Backend Render của bạn vào mục bên dưới.</p>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Backend API URL (Render.com hoặc Localhost):</label>
+          <input type="text" id="cfgBackendUrl" placeholder="VD: https://vneid-autoticket-backend.onrender.com" class="w-full text-xs font-mono border-slate-300 rounded-lg p-2.5">
+          <p class="text-[10px] text-slate-400 mt-1">Để trống nếu Backend và Frontend chạy cùng domain.</p>
+        </div>
+
+        <div class="border-t pt-3">
+          <h4 class="font-bold text-slate-800 mb-2">Thông số EMQX Cloud (WSS 8084):</h4>
+          <div class="space-y-2.5">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">EMQX Host:</label>
+              <input type="text" id="cfgEmqxHost" value="y79b12d1.ala.eu-central-1.emqxsl.com" class="w-full text-xs font-mono border-slate-300 rounded-lg p-2">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-600 mb-0.5">EMQX User (Admin):</label>
+                <input type="text" id="cfgEmqxUser" value="kiosk_backend_user" class="w-full text-xs font-mono border-slate-300 rounded-lg p-2">
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 mb-0.5">EMQX Password:</label>
+                <input type="password" id="cfgEmqxPass" value="DF6C4483BB7327C287@Ki" class="w-full text-xs font-mono border-slate-300 rounded-lg p-2">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-3 border-t">
+        <button onclick="testEmqxConnection()" id="btnTestMqtt" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+          Kiểm Tra Kết Nối EMQX
+        </button>
+        <div class="space-x-2">
+          <button onclick="closeCloudSettingsModal()" class="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold">
+            Đóng
+          </button>
+          <button onclick="saveCloudSettings()" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow">
+            Lưu Cấu Hình
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/config.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  vneid-admin-hub:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: vneid_autoticket_hub
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_PATH=/app/data/vneid_kiosk.db
+    volumes:
+      - vneid_data:/app/data
+    networks:
+      - vneid_network
+
+volumes:
+  vneid_data:
+    driver: local
+
+networks:
+  vneid_network:
+    driver: bridge

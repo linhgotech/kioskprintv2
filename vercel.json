@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "cleanUrls": true,
+  "outputDirectory": "frontend",
+  "rewrites": [
+    { "source": "/", "destination": "/admin.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/k", "destination": "/client.html" },
+    { "source": "/kiosk", "destination": "/client.html" }
+  ]
+}
