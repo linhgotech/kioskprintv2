@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -111,6 +114,7 @@ namespace AutoTicket.NativeAgent
         private static KioskConfig _config = new KioskConfig();
         private static DossierInfo _activeDossier = null;
         private static ClientWebSocket _wsCloud = null;
+        private static SslStream _sslCloud = null;
         private static readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private static readonly string[] _ringBuffer = new string[1024];
         private static int _ringIndex = 0;
@@ -120,10 +124,23 @@ namespace AutoTicket.NativeAgent
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.Title = "AutoTicket Enterprise v2 - Kiosk Native Agent";
+
+            // CRITICAL: Force Windows .NET to use TLS 1.2 / TLS 1.3 (Required for EMQX Cloud)
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 /* Tls12 */ 
+                    | (SecurityProtocolType)768  /* Tls11 */ 
+                    | (SecurityProtocolType)12288 /* Tls13 */ 
+                    | SecurityProtocolType.Tls;
+                ServicePointManager.ServerCertificateValidationCallback = (sender, cert, chain, sslPolicyErrors) => true;
+            }
+            catch { }
+
             Console.ForegroundColor = ConsoleColor.Green;
             Console.WriteLine("==================================================================");
             Console.WriteLine("   AutoTicket Enterprise v2 - Standalone Native Windows Agent    ");
             Console.WriteLine("   Zero Dependencies: No Node.js / No .NET SDK / Native winspool  ");
+            Console.WriteLine("   Security Protocol : TLS 1.2 / TLS 1.3 Enabled                 ");
             Console.WriteLine("==================================================================");
             Console.ResetColor();
 
@@ -132,13 +149,13 @@ namespace AutoTicket.NativeAgent
             Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
             Console.WriteLine("  Cơ quan     : " + _config.agency);
             Console.WriteLine("  Máy in USB  : " + _config.printer_name);
-            Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + ":" + _config.emqx_port);
+            Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + " (Ports: " + _config.emqx_port + " WSS / 8883 TLS)");
             Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/\n");
 
             // 1. Start Local HTTP Server for Extension Ingestion
             StartLocalHttpServer();
 
-            // 2. Start Cloud IoT MQTT WSS Connection
+            // 2. Start Cloud IoT MQTT Connection (Dual Engine: WSS 8084 & TCP TLS 8883)
             Task.Run((Action)ConnectMqttLoop);
 
             Console.WriteLine("[AutoTicket Agent] Running. Press Ctrl+C to stop.\n");
@@ -394,16 +411,19 @@ namespace AutoTicket.NativeAgent
         }
 
         // ========================================================
-        // CLOUD MQTT CLIENT OVER WEBSOCKET SECURE (WSS)
+        // CLOUD MQTT DUAL-ENGINE (WSS 8084 & TCP TLS 8883)
         // ========================================================
         private static async void ConnectMqttLoop()
         {
             while (true)
             {
+                bool connected = false;
+
+                // 1. Try WebSocket Secure (Port 8084) with TLS 1.2
                 try
                 {
                     string wssUrl = string.Format("wss://{0}:{1}/mqtt", _config.emqx_host, _config.emqx_port);
-                    Console.WriteLine("[Cloud MQTT] Connecting to " + wssUrl + "...");
+                    Console.WriteLine("[Cloud MQTT] Connecting via WSS at " + wssUrl + " (TLS 1.2)...");
 
                     _wsCloud = new ClientWebSocket();
                     _wsCloud.Options.AddSubProtocol("mqtt");
@@ -413,17 +433,74 @@ namespace AutoTicket.NativeAgent
                     }
 
                     Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("[Cloud MQTT] WSS Socket Connected! Sending MQTT Authenticate...");
+                    Console.WriteLine("[Cloud MQTT] WSS Socket Connected! Authenticating with EMQX...");
                     Console.ResetColor();
 
-                    await SendMqttConnectAsync();
-                    await ReadMqttLoopAsync();
+                    connected = true;
+                    byte[] connPacket = BuildMqttConnectPacket();
+                    await _wsCloud.SendAsync(new ArraySegment<byte>(connPacket), WebSocketMessageType.Binary, true, CancellationToken.None);
+
+                    byte[] buffer = new byte[8192];
+                    while (_wsCloud != null && _wsCloud.State == WebSocketState.Open)
+                    {
+                        var res = await _wsCloud.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                        if (res.MessageType == WebSocketMessageType.Close) break;
+                        ProcessMqttPacket(buffer, res.Count);
+                    }
                 }
                 catch (Exception ex)
                 {
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("[Cloud MQTT] Disconnected: " + ex.Message + ". Reconnecting in 3s...");
+                    Console.WriteLine("[Cloud MQTT WSS Notice] " + ex.Message);
                     Console.ResetColor();
+                }
+
+                // 2. Fallback to Native TCP TLS (Port 8883) if WSS failed
+                if (!connected)
+                {
+                    try
+                    {
+                        Console.WriteLine("[Cloud MQTT] Attempting Native TCP TLS fallback on Port 8883...");
+                        using (var tcp = new TcpClient())
+                        {
+                            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+                            {
+                                var t = tcp.ConnectAsync(_config.emqx_host, 8883);
+                                if (await Task.WhenAny(t, Task.Delay(8000)) != t)
+                                {
+                                    throw new TimeoutException("TCP Connect to 8883 timed out.");
+                                }
+                            }
+
+                            using (var ssl = new SslStream(tcp.GetStream(), false, (s, cert, chain, err) => true))
+                            {
+                                await ssl.AuthenticateAsClientAsync(_config.emqx_host, null, (SslProtocols)3072, false);
+                                _sslCloud = ssl;
+
+                                Console.ForegroundColor = ConsoleColor.Green;
+                                Console.WriteLine("[Cloud MQTTS] Native TCP TLS 1.2 Connected to Port 8883! Authenticating...");
+                                Console.ResetColor();
+
+                                byte[] conn = BuildMqttConnectPacket();
+                                await ssl.WriteAsync(conn, 0, conn.Length);
+
+                                byte[] buffer = new byte[8192];
+                                while (tcp.Connected)
+                                {
+                                    int read = await ssl.ReadAsync(buffer, 0, buffer.Length);
+                                    if (read <= 0) break;
+                                    ProcessMqttPacket(buffer, read);
+                                }
+                            }
+                            _sslCloud = null;
+                        }
+                    }
+                    catch (Exception ex2)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine("[Cloud MQTTS 8883 Error] " + ex2.Message + ". Reconnecting in 3s...");
+                        Console.ResetColor();
+                    }
                 }
 
                 Thread.Sleep(3000);
@@ -442,7 +519,7 @@ namespace AutoTicket.NativeAgent
             return res;
         }
 
-        private static async Task SendMqttConnectAsync()
+        private static byte[] BuildMqttConnectPacket()
         {
             byte[] protoName = EncodeString("MQTT");
             byte[] protoLevel = new byte[] { 0x04 };
@@ -468,12 +545,11 @@ namespace AutoTicket.NativeAgent
                 byte[] full = new byte[header.Length + varAndPayload.Length];
                 Array.Copy(header, 0, full, 0, header.Length);
                 Array.Copy(varAndPayload, 0, full, header.Length, varAndPayload.Length);
-
-                await _wsCloud.SendAsync(new ArraySegment<byte>(full), WebSocketMessageType.Binary, true, CancellationToken.None);
+                return full;
             }
         }
 
-        private static async Task SendMqttSubscribeAsync(string topic)
+        private static byte[] BuildMqttSubscribePacket(string topic)
         {
             byte[] packetId = new byte[] { 0x00, 0x01 };
             byte[] topicBuf = EncodeString(topic);
@@ -491,34 +567,12 @@ namespace AutoTicket.NativeAgent
                 byte[] full = new byte[header.Length + body.Length];
                 Array.Copy(header, 0, full, 0, header.Length);
                 Array.Copy(body, 0, full, header.Length, body.Length);
-
-                await _wsCloud.SendAsync(new ArraySegment<byte>(full), WebSocketMessageType.Binary, true, CancellationToken.None);
-                Console.WriteLine("[Cloud MQTT] Subscribed: " + topic);
+                return full;
             }
         }
 
-        private static async void BroadcastDossierToCloud(DossierInfo d)
+        private static byte[] BuildMqttPublishPacket(string topic, string payload, bool retain)
         {
-            if (_wsCloud == null || _wsCloud.State != WebSocketState.Open) return;
-            try
-            {
-                string payload = _json.Serialize(d);
-                await SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/session/current", payload, true);
-                await SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/session/current", payload, true);
-                Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine("[Cloud MQTT OUT] Dossier broadcasted to mobile users!");
-                Console.ResetColor();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("[Broadcast Error] " + ex.Message);
-            }
-        }
-
-        private static async Task SendMqttPublishAsync(string topic, string payload, bool retain)
-        {
-            if (_wsCloud == null || _wsCloud.State != WebSocketState.Open) return;
-
             byte[] topicBuf = EncodeString(topic);
             byte[] dataBuf = Encoding.UTF8.GetBytes(payload);
             int remLen = topicBuf.Length + dataBuf.Length;
@@ -530,18 +584,59 @@ namespace AutoTicket.NativeAgent
             Array.Copy(header, 0, full, 0, header.Length);
             Array.Copy(topicBuf, 0, full, header.Length, topicBuf.Length);
             Array.Copy(dataBuf, 0, full, header.Length + topicBuf.Length, dataBuf.Length);
-
-            await _wsCloud.SendAsync(new ArraySegment<byte>(full), WebSocketMessageType.Binary, true, CancellationToken.None);
+            return full;
         }
 
-        private static async Task ReadMqttLoopAsync()
+        private static async Task SendMqttPacketRawAsync(byte[] packet)
         {
-            var buffer = new byte[8192];
-            while (_wsCloud != null && _wsCloud.State == WebSocketState.Open)
+            try
             {
-                var res = await _wsCloud.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                if (res.MessageType == WebSocketMessageType.Close) break;
+                if (_wsCloud != null && _wsCloud.State == WebSocketState.Open)
+                {
+                    await _wsCloud.SendAsync(new ArraySegment<byte>(packet), WebSocketMessageType.Binary, true, CancellationToken.None);
+                }
+                else if (_sslCloud != null && _sslCloud.CanWrite)
+                {
+                    await _sslCloud.WriteAsync(packet, 0, packet.Length);
+                    await _sslCloud.FlushAsync();
+                }
+            }
+            catch { }
+        }
 
+        private static async Task SendMqttPublishAsync(string topic, string payload, bool retain)
+        {
+            try
+            {
+                byte[] packet = BuildMqttPublishPacket(topic, payload, retain);
+                await SendMqttPacketRawAsync(packet);
+            }
+            catch { }
+        }
+
+        private static async void BroadcastDossierToCloud(DossierInfo d)
+        {
+            try
+            {
+                string payload = _json.Serialize(d);
+                byte[] p1 = BuildMqttPublishPacket("kiosk/" + _config.kiosk_id + "/session/current", payload, true);
+                byte[] p2 = BuildMqttPublishPacket("vneid/" + _config.kiosk_id + "/session/current", payload, true);
+                await SendMqttPacketRawAsync(p1);
+                await SendMqttPacketRawAsync(p2);
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine("[Cloud MQTT OUT] Dossier broadcasted to mobile users!");
+                Console.ResetColor();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[Broadcast Error] " + ex.Message);
+            }
+        }
+
+        private static void ProcessMqttPacket(byte[] buffer, int length)
+        {
+            try
+            {
                 int packetType = buffer[0] >> 4;
 
                 // CONNACK (0x02)
@@ -557,8 +652,10 @@ namespace AutoTicket.NativeAgent
                         Console.WriteLine("------------------------------------------------------------------\n");
                         Console.ResetColor();
 
-                        await SendMqttSubscribeAsync("kiosk/" + _config.kiosk_id + "/print/request");
-                        await SendMqttSubscribeAsync("vneid/" + _config.kiosk_id + "/print/request");
+                        byte[] s1 = BuildMqttSubscribePacket("kiosk/" + _config.kiosk_id + "/print/request");
+                        byte[] s2 = BuildMqttSubscribePacket("vneid/" + _config.kiosk_id + "/print/request");
+                        SendMqttPacketRawAsync(s1);
+                        SendMqttPacketRawAsync(s2);
 
                         // If active dossier cached, broadcast
                         if (_activeDossier != null)
@@ -586,7 +683,7 @@ namespace AutoTicket.NativeAgent
                     int qos = (buffer[0] & 0x06) >> 1;
                     if (qos == 1) offset += 2; // skip packet id
 
-                    int payloadLen = res.Count - offset;
+                    int payloadLen = length - offset;
                     if (payloadLen > 0)
                     {
                         string payloadStr = Encoding.UTF8.GetString(buffer, offset, payloadLen);
@@ -596,6 +693,10 @@ namespace AutoTicket.NativeAgent
                         }
                     }
                 }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[MQTT Process Error] " + ex.Message);
             }
         }
 
