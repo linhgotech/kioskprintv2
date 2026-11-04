@@ -16,16 +16,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$false)]
-    [string]$KioskId = "HN-HK-01",
+    [string]$KioskId = "CT-CATPCT-9A",
 
     [Parameter(Mandatory=$false)]
-    [string]$Agency = "Công an Phường Hàng Bài, Q. Hoàn Kiếm, TP. Hà Nội",
+    [string]$Agency = "Công an Tp. Cần Thơ",
 
     [Parameter(Mandatory=$false)]
-    [string]$StationName = "Kiosk 01 - Tiếp nhận Hồ sơ Dịch vụ công",
+    [string]$StationName = "Kiosk Công an Tp. Cần Thơ",
 
     [Parameter(Mandatory=$false)]
-    [string]$SecretKey = ""
+    [string]$SecretKey = "SK_4ca68e9ea31b3833f9d7ccf658dc2e76"
 )
 
 $ErrorActionPreference = "Stop"

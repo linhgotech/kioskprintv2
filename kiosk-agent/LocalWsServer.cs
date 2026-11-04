@@ -92,9 +92,49 @@ namespace AutoTicket.KioskAgent
                     }
                     else
                     {
+                        // Add CORS headers for browser fetch support
+                        context.Response.AddHeader("Access-Control-Allow-Origin", "*");
+                        context.Response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+                        context.Response.AddHeader("Access-Control-Allow-Headers", "Content-Type");
+
+                        if (context.Request.HttpMethod == "OPTIONS")
+                        {
+                            context.Response.StatusCode = 204;
+                            context.Response.Close();
+                            continue;
+                        }
+
+                        if (context.Request.HttpMethod == "POST")
+                        {
+                            using var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding);
+                            string body = await reader.ReadToEndAsync();
+                            try
+                            {
+                                var payload = JsonSerializer.Deserialize<DossierPayload>(body);
+                                if (payload != null && !string.IsNullOrEmpty(payload.DossierCode))
+                                {
+                                    Console.WriteLine($"[LocalWS HTTP IN] Dossier Detected: {payload.DossierCode} for {payload.CitizenName}");
+                                    if (OnDossierReceived != null)
+                                    {
+                                        _ = OnDossierReceived.Invoke(payload);
+                                    }
+                                }
+                                context.Response.StatusCode = 200;
+                                byte[] respBytes = Encoding.UTF8.GetBytes("{\"status\":\"OK\",\"dossier\":\"received\"}");
+                                context.Response.ContentType = "application/json";
+                                context.Response.OutputStream.Write(respBytes, 0, respBytes.Length);
+                            }
+                            catch
+                            {
+                                context.Response.StatusCode = 400;
+                            }
+                            context.Response.Close();
+                            continue;
+                        }
+
                         // Health check response
                         context.Response.StatusCode = 200;
-                        byte[] responseBytes = Encoding.UTF8.GetBytes("{\"status\":\"OK\",\"service\":\"VNeID_KioskAgent\"}");
+                        byte[] responseBytes = Encoding.UTF8.GetBytes("{\"status\":\"OK\",\"service\":\"AutoTicket_KioskAgent\"}");
                         context.Response.ContentType = "application/json";
                         context.Response.OutputStream.Write(responseBytes, 0, responseBytes.Length);
                         context.Response.Close();

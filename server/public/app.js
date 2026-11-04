@@ -370,11 +370,13 @@
 
   function handleCitizenMqttMessage(topic, payloadString) {
     try {
+      if (!payloadString || !payloadString.trim()) return;
       const data = JSON.parse(payloadString);
       console.log(`[MQTT IN] ${topic}`, data);
 
       if (topic.includes('/session/current')) {
         if (data && data.dossier_code) {
+          console.log('[MQTT IN] Dossier Session Synchronized:', data.dossier_code);
           renderDossierSession(data);
         }
       }

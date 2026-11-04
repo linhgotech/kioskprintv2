@@ -312,13 +312,18 @@ server.listen(config.local_ws_port, '127.0.0.1', () => {
 });
 
 // ----------------------------------------------------
+// ----------------------------------------------------
 // 3. EMQX CLOUD WSS/MQTT CONNECTION
 // ----------------------------------------------------
 let wsCloud = null;
+let isCloudConnected = false;
+const pendingPublishQueue = [];
 
 function connectEmqxCloud() {
-  const wssUrl = `wss://${config.emqx.host}:${config.emqx.port}/mqtt`;
-  console.log(`[Cloud MQTT] Connecting to ${wssUrl}...`);
+  // If config specifies 8883 (raw TCP MQTTS), map to 8084 for WebSocket Secure (WSS)
+  const wssPort = (config.emqx.port === 8883 || !config.emqx.port) ? 8084 : config.emqx.port;
+  const wssUrl = `wss://${config.emqx.host}:${wssPort}/mqtt`;
+  console.log(`[Cloud MQTT] Connecting to EMQX Cloud at ${wssUrl}...`);
 
   try {
     wsCloud = new WebSocket(wssUrl, ['mqtt']);
@@ -329,7 +334,7 @@ function connectEmqxCloud() {
   }
 
   wsCloud.onopen = () => {
-    console.log('[Cloud MQTT] Connected to EMQX Cloud WSS Gateway!');
+    console.log('[Cloud MQTT] Connected to EMQX Cloud WSS Gateway! Authenticating...');
     // Send MQTT CONNECT Packet
     sendMqttConnectPacket();
   };
@@ -339,11 +344,13 @@ function connectEmqxCloud() {
   };
 
   wsCloud.onclose = () => {
+    isCloudConnected = false;
     console.warn('[Cloud MQTT] Connection closed. Reconnecting in 3s...');
     setTimeout(connectEmqxCloud, 3000);
   };
 
   wsCloud.onerror = (err) => {
+    isCloudConnected = false;
     console.error('[Cloud MQTT] Error:', err.message || err);
   };
 }
@@ -361,7 +368,7 @@ function sendMqttConnectPacket() {
   const protocolLevel = Buffer.from([0x04]); // 3.1.1
   const connectFlags = Buffer.from([0xC2]); // Clean session, User, Pass
   const keepAlive = Buffer.from([0x00, 0x1E]); // 30s
-  const clientId = encodeString(`kiosk_node_${config.kiosk_id}`);
+  const clientId = encodeString(`kiosk_node_${config.kiosk_id}_${Math.random().toString(16).substring(2, 6)}`);
   const username = encodeString(config.emqx.user);
   const password = encodeString(config.emqx.pass);
 
@@ -401,9 +408,19 @@ function sendMqttPublish(topic, payloadString, retain = false) {
   const firstByte = retain ? 0x31 : 0x30; // PUBLISH QoS 0
   const packet = Buffer.concat([Buffer.from([firstByte, remainingLength]), topicBuf, dataBuf]);
 
-  if (wsCloud && wsCloud.readyState === WebSocket.OPEN) {
+  if (isCloudConnected && wsCloud && wsCloud.readyState === WebSocket.OPEN) {
     wsCloud.send(packet);
-    console.log(`[Cloud MQTT OUT] ${topic} -> Published.`);
+    console.log(`[Cloud MQTT OUT] ${topic} -> Published successfully!`);
+  } else {
+    console.warn(`[Cloud MQTT OUT] Broker not ready yet. Queuing topic: ${topic}`);
+    pendingPublishQueue.push({ topic, payloadString, retain });
+  }
+}
+
+function flushPendingPublishQueue() {
+  while (pendingPublishQueue.length > 0) {
+    const item = pendingPublishQueue.shift();
+    sendMqttPublish(item.topic, item.payloadString, item.retain);
   }
 }
 
@@ -417,14 +434,30 @@ function handleMqttCloudPacket(data) {
   if (packetType === 2) {
     const returnCode = buf[3];
     if (returnCode === 0) {
-      console.log('[Cloud MQTT] Broker Authenticated Successfully! (CONNACK OK)');
+      isCloudConnected = true;
+      console.log('------------------------------------------------------------------');
+      console.log('  [Cloud MQTT] EMQX BROKER AUTHENTICATED SUCCESSFULLY! (CONNACK OK)');
+      console.log(`  [Station Ready] Kiosk ID: ${config.kiosk_id} | Agency: ${config.agency}`);
+      console.log('------------------------------------------------------------------\n');
+      
       // Subscribe to print requests
       sendMqttSubscribe(`kiosk/${config.kiosk_id}/print/request`);
       sendMqttSubscribe(`vneid/${config.kiosk_id}/print/request`);
+      
+      // Flush pending queue
+      flushPendingPublishQueue();
+
+      // If there is an active dossier awaiting sync, broadcast immediately
+      if (activeDossier && activeDossier.dossier_code) {
+        console.log(`[Cloud MQTT] Auto-broadcasting active dossier to smartphone: ${activeDossier.dossier_code}`);
+        publishSessionToCloud(activeDossier);
+      }
+
       // Heartbeat telemetry
       sendTelemetryHeartbeat('ONLINE');
       setInterval(() => sendTelemetryHeartbeat('ONLINE'), 30000);
     } else {
+      isCloudConnected = false;
       console.error(`[Cloud MQTT Auth Error] CONNACK Return Code: ${returnCode}. Check username/password!`);
     }
   }
