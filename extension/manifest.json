@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "VNeID AutoTicket - DOM Scraper & Cloud Bridge",
+  "name": "AutoTicket - DOM Scraper & Cloud Bridge",
   "version": "2.0.0",
   "description": "Silent DOM Scraper bridging Kiosk Public Service Portal to Background Agent and Cloud IoT",
   "permissions": [

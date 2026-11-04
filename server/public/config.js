@@ -1,9 +1,13 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Global Centralized Configuration
- * Configures Cloud EMQX IoT Credentials & Backend API endpoints
+ * AutoTicket Enterprise v2 - Global Centralized Configuration
+ * Configured for subdomain: kioskp.lamthutuc.vn
+ * Broker: y79b12d1.ala.eu-central-1.emqxsl.com (Ports 8883 / 8084)
  */
 
-window.VNEID_CONFIG = {
+window.AUTOTICKET_CONFIG = {
+  // Production Subdomain
+  BASE_DOMAIN: 'https://kioskp.lamthutuc.vn',
+
   // EMQX Cloud Broker Configuration
   EMQX: {
     HOST: 'y79b12d1.ala.eu-central-1.emqxsl.com',
@@ -24,30 +28,36 @@ window.VNEID_CONFIG = {
     }
   },
 
+  // Security Timeouts
+  TIMEOUTS: {
+    CAMERA_INACTIVITY_SEC: 60,   // Camera closes after 60s if no QR is scanned
+    SESSION_INACTIVITY_SEC: 60,  // Active dossier session auto-closes after 60s without print
+    QR_SLIDING_WINDOW_SEC: 60    // Max age of signed QR token
+  },
+
+  // Admin Master Key (Session Auth)
+  ADMIN_DEFAULT_KEY: 'DF6C4483BB7327C287@Ki',
+
   // Backend API URL Discovery
   getBackendUrl: function () {
-    // 1. Explicit override saved by admin in localStorage
-    const saved = localStorage.getItem('VNEID_BACKEND_API_URL');
+    const saved = localStorage.getItem('AUTOTICKET_BACKEND_API_URL');
     if (saved && saved.trim()) {
       return saved.trim().replace(/\/+$/, '');
     }
-    // 2. Window global variable if injected by hosting environment
     if (window.BACKEND_API_URL) {
       return window.BACKEND_API_URL.replace(/\/+$/, '');
     }
-    // 3. Fallback to same-origin (if frontend & backend hosted together on Render/Node)
     if (window.location && window.location.origin && window.location.origin !== 'null') {
-      // If hosted on vercel, and no custom backend set, prompt or use fallback
       return window.location.origin;
     }
-    return 'http://localhost:3000';
+    return 'https://kioskp.lamthutuc.vn';
   },
 
   setBackendUrl: function (url) {
     if (url) {
-      localStorage.setItem('VNEID_BACKEND_API_URL', url.trim().replace(/\/+$/, ''));
+      localStorage.setItem('AUTOTICKET_BACKEND_API_URL', url.trim().replace(/\/+$/, ''));
     } else {
-      localStorage.removeItem('VNEID_BACKEND_API_URL');
+      localStorage.removeItem('AUTOTICKET_BACKEND_API_URL');
     }
   }
 };

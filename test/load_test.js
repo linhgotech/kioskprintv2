@@ -1,8 +1,8 @@
 /**
- * VNeID AutoTicket Enterprise v2 - High-Concurrency Load & Stress Testing Engine
+ * AutoTicket Enterprise v2 - High-Concurrency Load & Stress Testing Engine
  * Simulates: 500 Kiosk Stations & 2,000 Concurrent Mobile Citizen Print Requests
  * Measures: P50, P95, P99 Latency, Throughput (req/s), and Packet Integrity
- * Author: AGENT 7 (QA/QC, Security & Load Testing Specialist)
+ * Author: QA/QC & Load Testing Specialist
  */
 
 const crypto = require('node:crypto');
@@ -96,7 +96,7 @@ function getPercentile(sortedArr, percentile) {
 
 async function runLoadTest() {
   console.log('========================================================================');
-  console.log(` VNeID AutoTicket Enterprise v2 - Stress & Load Benchmark Running...`);
+  console.log(` AutoTicket Enterprise v2 - Stress & Load Benchmark Running...`);
   console.log(` Scale: ${SIMULATION.numKiosks} Kiosk Stations | ${SIMULATION.numCitizens} Concurrent Citizen Requests`);
   console.log(` Concurrency Batch: ${SIMULATION.concurrencyBatchSize}`);
   console.log('========================================================================\n');

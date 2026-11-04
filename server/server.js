@@ -243,24 +243,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ----------------------------------------------------
-    // STATIC WEB ROUTING
+    // STATIC WEB ROUTING (Clean, Unified SPA)
     // ----------------------------------------------------
 
-    // Route: /k (Mobile Citizen View with Query Params)
-    if (pathname === '/k' || pathname === '/kiosk') {
-      return serveStaticFile(res, path.join(PUBLIC_DIR, 'client.html'));
-    }
-
-    // Route: /admin (Admin Control Hub)
-    if (pathname === '/admin' || pathname === '/dashboard') {
-      return serveStaticFile(res, path.join(PUBLIC_DIR, 'admin.html'));
-    }
-
-    // Route: / -> Default to Admin or Client
-    if (pathname === '/') {
-      res.writeHead(302, { Location: '/admin' });
-      res.end();
-      return;
+    // Route: / or /k or /client -> Serves index.html
+    if (pathname === '/' || pathname === '/index.html' || pathname === '/k' || pathname === '/client') {
+      return serveStaticFile(res, path.join(PUBLIC_DIR, 'index.html'));
     }
 
     // General Static Assets from public/
@@ -271,9 +259,15 @@ const server = http.createServer(async (req, res) => {
       return serveStaticFile(res, fullPath);
     }
 
+    // Default Fallback to index.html for SPA routing
+    const indexPath = path.join(PUBLIC_DIR, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      return serveStaticFile(res, indexPath);
+    }
+
     // Not Found Fallback
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=UTF-8' });
-    res.end('404 Page Not Found - VNeID AutoTicket Enterprise');
+    res.end('404 Page Not Found - AutoTicket Enterprise v2');
 
   } catch (err) {
     console.error('[Server Error]', err);
@@ -284,10 +278,9 @@ const server = http.createServer(async (req, res) => {
 // Start Server
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`====================================================`);
-  console.log(` VNeID AutoTicket Enterprise v2 - Server Hub Active`);
-  console.log(` HTTP Listening on: http://localhost:${PORT}`);
-  console.log(` Admin Portal:      http://localhost:${PORT}/admin`);
-  console.log(` Citizen WebClient: http://localhost:${PORT}/k`);
+  console.log(` AutoTicket Enterprise v2 - Server Hub Active      `);
+  console.log(` HTTP Listening on: http://localhost:${PORT}        `);
+  console.log(` Domain:            https://kioskp.lamthutuc.vn     `);
   console.log(` EMQX Broker:       y79b12d1.ala.eu-central-1.emqxsl.com`);
   console.log(`====================================================`);
 });

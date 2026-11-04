@@ -1,14 +1,14 @@
 {
-  "name": "vneid-autoticket-server",
+  "name": "autoticket-server",
   "version": "2.0.0",
-  "description": "VNeID AutoTicket Enterprise v2 - Cloud Backend & API Server for Render.com and Supabase",
+  "description": "AutoTicket Enterprise v2 - Cloud Backend & API Server for Render.com and Supabase",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
   "keywords": [
-    "vneid",
+    "autoticket",
     "kiosk",
     "escpos",
     "iot",
@@ -16,7 +16,7 @@
     "supabase",
     "render"
   ],
-  "author": "VNeID AutoTicket Technical Council",
+  "author": "AutoTicket Technical Council",
   "license": "UNLICENSED",
   "dependencies": {
     "pg": "^8.13.1"

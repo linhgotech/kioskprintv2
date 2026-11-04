@@ -1,8 +1,8 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Cloud IoT MQTT Communication Service
+ * AutoTicket Enterprise v2 - Cloud IoT MQTT Communication Service
  * Connects to EMQX Cloud (MQTTS TLS 8883), enforces LWT, validates requests,
  * and coordinates print dispatching with Zero-Retention cleanup.
- * Author: AGENT 6 (Windows Edge Developer) & AGENT 4 (Security Lead)
+ * Author: Windows Edge Developer & Security Lead
  */
 
 using System;
@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 using MQTTnet;
 using MQTTnet.Client;
 
-namespace VNeID.KioskAgent
+namespace AutoTicket.KioskAgent
 {
     public class PrintAuth
     {
@@ -164,9 +164,10 @@ namespace VNeID.KioskAgent
             await _mqttClient.ConnectAsync(options);
             Console.WriteLine("[MQTT] Connected to EMQX Cloud successfully!");
 
-            // Subscribe to print requests: vneid/{kiosk_id}/print/request
-            string printRequestTopic = $"vneid/{_kioskId}/print/request";
+            // Subscribe to print requests: kiosk/{kiosk_id}/print/request & vneid fallback
+            string printRequestTopic = $"kiosk/{_kioskId}/print/request";
             await _mqttClient.SubscribeAsync(printRequestTopic, MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce);
+            await _mqttClient.SubscribeAsync($"vneid/{_kioskId}/print/request", MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce);
             Console.WriteLine($"[MQTT Subscribed] {printRequestTopic}");
 
             // Send initial online telemetry
@@ -288,7 +289,7 @@ namespace VNeID.KioskAgent
             }
 
             // 5. Trigger Physical RAW ESC/POS Thermal Print
-            bool printed = _printer.PrintVNeIdTicket(dossierToPrint, _stationName, _agency);
+            bool printed = _printer.PrintReceiptTicket(dossierToPrint, _stationName, _agency);
             sw.Stop();
 
             if (printed)

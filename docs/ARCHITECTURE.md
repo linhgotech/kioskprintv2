@@ -1,8 +1,8 @@
-# KIẾN TRÚC HỆ THỐNG VNeID AUTOTICKET ENTERPRISE V2
+# KIẾN TRÚC HỆ THỐNG AUTOTICKET ENTERPRISE V2
 
 ## 1. TỔNG QUAN KIẾN TRÚC TOÀN DIỆN (SYSTEM TOPOLOGY)
 
-Hệ thống **VNeID AutoTicket Enterprise v2** vận hành theo mô hình phân tán **Edge-Cloud Hybrid**:
+Hệ thống **AutoTicket Enterprise v2** vận hành theo mô hình phân tán **Edge-Cloud Hybrid**:
 
 ```
 +---------------------------------------------------------------------------------+

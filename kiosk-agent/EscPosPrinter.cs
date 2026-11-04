@@ -1,8 +1,8 @@
 /**
- * VNeID AutoTicket Enterprise v2 - RAW ESC/POS Printer Driver
+ * AutoTicket Enterprise v2 - RAW ESC/POS Printer Driver
  * Communicates directly with USB Thermal Printers via Win32 winspool.drv
  * Includes: UTF-8 Vietnamese handling, Code128 Barcodes, Auto-cut, and Zero-Memory PII Wiping
- * Author: AGENT 6 (Windows Edge Developer) & AGENT 4 (Security Lead)
+ * Author: Windows Edge Developer & Security Lead
  */
 
 using System;
@@ -10,7 +10,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace VNeID.KioskAgent
+namespace AutoTicket.KioskAgent
 {
     public class EscPosPrinter
     {
@@ -67,7 +67,7 @@ namespace VNeID.KioskAgent
             IntPtr hPrinter = IntPtr.Zero;
             var di = new DOCINFOA
             {
-                pDocName = "VNeID_AutoTicket_PrintJob",
+                pDocName = "AutoTicket_PrintJob",
                 pDataType = "RAW"
             };
 
@@ -120,9 +120,9 @@ namespace VNeID.KioskAgent
         }
 
         /// <summary>
-        /// Assembles full VNeID receipt ticket and safely zeros memory upon completion
+        /// Assembles full receipt ticket and safely zeros memory upon completion
         /// </summary>
-        public bool PrintVNeIdTicket(DossierPayload data, string stationName, string agency)
+        public bool PrintReceiptTicket(DossierPayload data, string stationName, string agency)
         {
             byte[]? rawPayload = null;
             try
@@ -149,11 +149,11 @@ namespace VNeID.KioskAgent
 
                 // Title: Double Width & Double Height (ESC ! 0x30)
                 writer.Write(new byte[] { 0x1B, 0x21, 0x30 });
-                WriteEscString(writer, "PHIẾU TIẾP NHẬN\n");
+                WriteEscString(writer, "PHIEU TIEP NHAN\n");
 
                 // Reset formatting (ESC ! 0x00)
                 writer.Write(new byte[] { 0x1B, 0x21, 0x00 });
-                WriteEscString(writer, "(In tự động từ VNeID Kiosk v2)\n\n");
+                WriteEscString(writer, "(In tu dong tu AutoTicket Kiosk v2)\n\n");
 
                 // Barcode Section: Code128
                 WriteCode128Barcode(writer, data.DossierCode);

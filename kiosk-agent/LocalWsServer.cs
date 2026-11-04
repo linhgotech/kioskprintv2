@@ -1,8 +1,8 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Local WebSocket Ingestion Server
+ * AutoTicket Enterprise v2 - Local WebSocket Ingestion Server
  * Listens on ws://127.0.0.1:8765 for JSON events emitted by the Browser Extension Scraper
  * Built with native .NET HttpListener and System.Net.WebSockets
- * Author: AGENT 6 (Windows Edge Developer)
+ * Author: Windows Edge Developer
  */
 
 using System;
@@ -15,7 +15,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace VNeID.KioskAgent
+namespace AutoTicket.KioskAgent
 {
     public class DossierPayload
     {

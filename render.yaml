@@ -1,11 +1,11 @@
 # ==============================================================================
-# VNeID AutoTicket Enterprise v2 - Render.com Blueprint Specification
+# AutoTicket Enterprise v2 - Render.com Blueprint Specification
 # Deploy Backend API & Cloud Hub to Render
 # ==============================================================================
 
 services:
   - type: web
-    name: vneid-autoticket-backend
+    name: autoticket-backend
     runtime: node
     region: singapore # High speed & low latency for Vietnam
     plan: free

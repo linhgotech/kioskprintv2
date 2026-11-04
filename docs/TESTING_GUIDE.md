@@ -1,4 +1,4 @@
-# HƯỚNG DẪN KIỂM THỬ & VẬN HÀNH HỆ THỐNG VNeID AUTOTICKET V2
+# HƯỚNG DẪN KIỂM THỬ & VẬN HÀNH HỆ THỐNG AUTOTICKET V2
 
 ## 1. KHỞI CHẠY MÔI TRƯỜNG PHÁT TRIỂN & DEMO
 
@@ -8,9 +8,8 @@ cd server
 npm start
 # Hoặc: node server.js
 ```
-- **Admin Control Hub:** `http://localhost:3000/admin`
-- **Mobile Citizen Client:** `http://localhost:3000/k`
-- **Database SQLite:** Tự động tạo tại `server/vneid_kiosk.db`
+- **Domain:** `https://kioskp.lamthutuc.vn`
+- **Database SQLite:** Tự động tạo tại `server/kiosk.db` (hoặc kết nối Supabase)
 
 ### 1.2. Chạy Kiểm Thử Bảo Mật (Security Audit)
 ```bash

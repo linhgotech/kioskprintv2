@@ -1,9 +1,9 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Chrome/Edge Silent DOM Scraper
+ * AutoTicket Enterprise v2 - Chrome/Edge Silent DOM Scraper
  * Intercepts public service portal DOM changes, extracts dossier fields
  * (Dossier Code, Full Name, CCCD, Phone, Receiving Agency),
  * and pushes payload via local WebSocket to C# Background Agent (ws://127.0.0.1:8765)
- * Author: AGENT 6 (Windows Edge Developer)
+ * Author: Windows Edge Developer
  */
 
 (() => {
@@ -15,7 +15,7 @@
   let lastScrapedDossierCode = '';
   let scrapeDebounceTimer = null;
 
-  console.log('[VNeID Scraper] Initializing Silent DOM Scraper...');
+  console.log('[AutoTicket Scraper] Initializing Silent DOM Scraper...');
 
   // --- Regex Matchers for Vietnamese Public Service Portals ---
   const REGEX_DOSSIER = /\b(G01[\.\w\d\/-]+|[0-9]{3}\.[0-9]{2}\.[0-9]{2}\.[A-Z0-9\.-]+|[A-Z]{1,3}\.[0-9]{6}\.[0-9]{4})\b/i;
@@ -28,7 +28,7 @@
       ws = new WebSocket(LOCAL_WS_URL);
 
       ws.onopen = () => {
-        console.log('[VNeID Scraper] Connected to Background Agent at', LOCAL_WS_URL);
+        console.log('[AutoTicket Scraper] Connected to Background Agent at', LOCAL_WS_URL);
         isConnected = true;
         // Trigger immediate scrape on connection
         scheduleScrape(200);
@@ -36,7 +36,7 @@
 
       ws.onclose = () => {
         isConnected = false;
-        console.warn('[VNeID Scraper] Background Agent disconnected. Retrying in 2s...');
+        console.warn('[AutoTicket Scraper] Background Agent disconnected. Retrying in 2s...');
         setTimeout(connectLocalAgent, 2000);
       };
 
@@ -45,7 +45,7 @@
         ws.close();
       };
     } catch (e) {
-      console.error('[VNeID Scraper] WebSocket exception:', e);
+      console.error('[AutoTicket Scraper] WebSocket exception:', e);
       setTimeout(connectLocalAgent, 3000);
     }
   }
@@ -148,7 +148,7 @@
         timestamp: Date.now()
       };
 
-      console.log('[VNeID Scraper] Extracted Dossier:', payload);
+      console.log('[AutoTicket Scraper] Extracted Dossier:', payload);
       lastScrapedDossierCode = dossierCode;
 
       // Save to chrome storage for popup inspection
@@ -159,13 +159,13 @@
       // Push to Local Background Agent via WebSocket
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(payload));
-        console.log('[VNeID Scraper] Dispatched to Local Agent successfully!');
+        console.log('[AutoTicket Scraper] Dispatched to Local Agent successfully!');
       } else {
-        console.warn('[VNeID Scraper] Local Agent not connected. Retrying push...');
+        console.warn('[AutoTicket Scraper] Local Agent not connected. Retrying push...');
       }
 
     } catch (err) {
-      console.error('[VNeID Scraper] Scrape error:', err);
+      console.error('[AutoTicket Scraper] Scrape error:', err);
     }
   }
 

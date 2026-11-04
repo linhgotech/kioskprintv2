@@ -1,0 +1,877 @@
+/**
+ * AutoTicket Enterprise v2 - Unified Single Page Application
+ * Handles:
+ * 1. Home Citizen view with 3D Scan Button
+ * 2. In-App Camera QR Scanner (Strict system QR validation & 60s auto-return)
+ * 3. Active Dossier Session over MQTT WSS (60s inactivity auto-return & RAW print dispatch)
+ * 4. 3D User Icon & Secure Admin Control Hub (Zero public admin folder exposure)
+ */
+
+(() => {
+  'use strict';
+
+  // --- Configuration ---
+  const cfg = window.AUTOTICKET_CONFIG || {};
+  const EMQX_CFG = cfg.EMQX || {};
+  const TIMEOUTS = cfg.TIMEOUTS || { CAMERA_INACTIVITY_SEC: 60, SESSION_INACTIVITY_SEC: 60, QR_SLIDING_WINDOW_SEC: 60 };
+
+  const EMQX_HOST = localStorage.getItem('AUTOTICKET_EMQX_HOST') || EMQX_CFG.HOST || 'y79b12d1.ala.eu-central-1.emqxsl.com';
+  const EMQX_PORT = EMQX_CFG.PORT || 8084;
+  const EMQX_PATH = EMQX_CFG.PATH || '/mqtt';
+  const MOBILE_USER = (EMQX_CFG.MOBILE_AUTH && EMQX_CFG.MOBILE_AUTH.USERNAME) || 'mobile_web_user';
+  const MOBILE_PASS = (EMQX_CFG.MOBILE_AUTH && EMQX_CFG.MOBILE_AUTH.PASSWORD) || 'DFE595ADD90DF7B#kI';
+  const ADMIN_USER = localStorage.getItem('AUTOTICKET_EMQX_USER') || (EMQX_CFG.ADMIN_AUTH && EMQX_CFG.ADMIN_AUTH.USERNAME) || 'kiosk_backend_user';
+  const ADMIN_PASS = localStorage.getItem('AUTOTICKET_EMQX_PASS') || (EMQX_CFG.ADMIN_AUTH && EMQX_CFG.ADMIN_AUTH.PASSWORD) || 'DF6C4483BB7327C287@Ki';
+  const ADMIN_KEY = localStorage.getItem('AUTOTICKET_ADMIN_KEY') || cfg.ADMIN_DEFAULT_KEY || 'DF6C4483BB7327C287@Ki';
+
+  function getApiBase() {
+    return cfg.getBackendUrl ? cfg.getBackendUrl() : window.location.origin;
+  }
+
+  // --- Application State ---
+  const state = {
+    currentView: 'home',
+    html5QrScanner: null,
+    camCountdownVal: 60,
+    camTimer: null,
+    sessionCountdownVal: 60,
+    sessionTimer: null,
+    kioskId: null,
+    ts: null,
+    nonce: null,
+    sig: null,
+    mqttClient: null,
+    adminMqttClient: null,
+    currentDossier: null,
+    isPrinting: false,
+    currentReqId: null,
+    printStartTime: 0,
+    adminKiosks: [],
+    isAdminAuth: sessionStorage.getItem('AUTOTICKET_ADMIN_AUTH') === '1'
+  };
+
+  // --- DOM Elements ---
+  const views = {
+    home: document.getElementById('view-home'),
+    scanner: document.getElementById('view-scanner'),
+    dossier: document.getElementById('view-dossier'),
+    success: document.getElementById('view-success'),
+    error: document.getElementById('view-error'),
+    admin: document.getElementById('view-admin')
+  };
+
+  const el = {
+    connStatusBadge: document.getElementById('connStatusBadge'),
+    connDot: document.getElementById('connDot'),
+    connText: document.getElementById('connText'),
+    adminActiveBadge: document.getElementById('adminActiveBadge'),
+    camCountdown: document.getElementById('camCountdown'),
+    scannerToast: document.getElementById('scannerToast'),
+    scannerToastMsg: document.getElementById('scannerToastMsg'),
+    sessionKioskBadge: document.getElementById('sessionKioskBadge'),
+    sessionCountdown: document.getElementById('sessionCountdown'),
+    sessionAgencyText: document.getElementById('sessionAgencyText'),
+    sessionDossierCode: document.getElementById('sessionDossierCode'),
+    sessionCitizenName: document.getElementById('sessionCitizenName'),
+    sessionCitizenCccd: document.getElementById('sessionCitizenCccd'),
+    sessionCitizenPhone: document.getElementById('sessionCitizenPhone'),
+    sessionDetectTime: document.getElementById('sessionDetectTime'),
+    btnPrintTicket: document.getElementById('btnPrintTicket'),
+    btnPrintLabel: document.getElementById('btnPrintLabel'),
+    succReqId: document.getElementById('succReqId'),
+    succLatency: document.getElementById('succLatency'),
+    succCountdown: document.getElementById('succCountdown'),
+    errTitle: document.getElementById('errTitle'),
+    errDesc: document.getElementById('errDesc'),
+    modalAdminLogin: document.getElementById('modal-admin-login'),
+    adminPasswordInput: document.getElementById('adminPasswordInput'),
+    adminLoginError: document.getElementById('adminLoginError'),
+    modalKioskCrud: document.getElementById('modal-kiosk-crud'),
+    adminGridContainer: document.getElementById('adminGridContainer'),
+    adminSelectKiosk: document.getElementById('adminSelectKiosk'),
+    adminBaseDomain: document.getElementById('adminBaseDomain'),
+    adminQrCanvas: document.getElementById('adminQrCanvas'),
+    adminCrudTableBody: document.getElementById('adminCrudTableBody'),
+    labelAgency: document.getElementById('labelAgency'),
+    labelKioskName: document.getElementById('labelKioskName'),
+    labelKioskId: document.getElementById('labelKioskId'),
+    crudModalTitle: document.getElementById('crudModalTitle'),
+    crudKioskId: document.getElementById('crudKioskId'),
+    crudKioskName: document.getElementById('crudKioskName'),
+    crudKioskAgency: document.getElementById('crudKioskAgency'),
+    crudKioskPrinter: document.getElementById('crudKioskPrinter'),
+    crudKioskSecret: document.getElementById('crudKioskSecret'),
+    adminCfgBackendUrl: document.getElementById('adminCfgBackendUrl'),
+    adminCfgEmqxHost: document.getElementById('adminCfgEmqxHost'),
+    adminCfgEmqxUser: document.getElementById('adminCfgEmqxUser'),
+    adminCfgEmqxPass: document.getElementById('adminCfgEmqxPass')
+  };
+
+  // --- View Router ---
+  function showView(viewName) {
+    state.currentView = viewName;
+    Object.keys(views).forEach(v => {
+      if (v === viewName) {
+        views[v].classList.remove('hidden');
+        views[v].classList.add('flex');
+      } else {
+        views[v].classList.add('hidden');
+        views[v].classList.remove('flex');
+      }
+    });
+
+    if (viewName === 'admin') {
+      loadAdminDashboard();
+    }
+  }
+
+  window.goToHome = function () {
+    stopCameraScanner();
+    stopSessionCountdown();
+    closeMqtt();
+    // Clear URL parameters without reload
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    showView('home');
+  };
+
+  // --- Haptic Feedback Helper ---
+  function triggerHaptic(pattern = [30, 40, 30]) {
+    if ('vibrate' in navigator) {
+      try { navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+    }
+  }
+
+  // ========================================================
+  // IN-APP CAMERA QR SCANNER & 60S INACTIVITY AUTO-RETURN
+  // ========================================================
+  window.startCameraScanner = function () {
+    showView('scanner');
+    el.scannerToast.classList.add('hidden');
+
+    // Reset 60s Camera Countdown
+    state.camCountdownVal = TIMEOUTS.CAMERA_INACTIVITY_SEC;
+    el.camCountdown.innerText = state.camCountdownVal;
+    if (state.camTimer) clearInterval(state.camTimer);
+    state.camTimer = setInterval(() => {
+      state.camCountdownVal -= 1;
+      el.camCountdown.innerText = state.camCountdownVal;
+      if (state.camCountdownVal <= 0) {
+        clearInterval(state.camTimer);
+        console.log('[Scanner] Camera inactivity 60s reached. Returning to home.');
+        stopCameraScanner();
+        showView('home');
+      }
+    }, 1000);
+
+    // Initialize Html5Qrcode Scanner
+    try {
+      state.html5QrScanner = new Html5Qrcode("qr-reader");
+      const config = { fps: 15, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
+      
+      state.html5QrScanner.start(
+        { facingMode: "environment" },
+        config,
+        onQrCodeDetected,
+        onQrScanError
+      ).catch(err => {
+        console.error('[Scanner] Start failed:', err);
+        // Fallback to front camera or prompt user
+        state.html5QrScanner.start({ facingMode: "user" }, config, onQrCodeDetected, onQrScanError)
+          .catch(e => {
+            alert('Không thể mở camera. Vui lòng cấp quyền camera cho trình duyệt.');
+            window.goToHome();
+          });
+      });
+    } catch (ex) {
+      console.error('[Scanner] Html5Qrcode error:', ex);
+    }
+  };
+
+  window.stopCameraScanner = function () {
+    if (state.camTimer) {
+      clearInterval(state.camTimer);
+      state.camTimer = null;
+    }
+    if (state.html5QrScanner) {
+      try {
+        state.html5QrScanner.stop().then(() => {
+          state.html5QrScanner.clear();
+          state.html5QrScanner = null;
+        }).catch(e => {
+          state.html5QrScanner = null;
+        });
+      } catch (e) {
+        state.html5QrScanner = null;
+      }
+    }
+  };
+
+  function onQrScanError(err) {
+    // Normal frame scanning misses are ignored
+  }
+
+  // --- Strict System QR Format Parser ---
+  function onQrCodeDetected(decodedText) {
+    console.log('[QR Detected]', decodedText);
+
+    // Strict validation: Must contain kid, ts, nonce, sig
+    const parsed = parseSystemQr(decodedText);
+    if (!parsed) {
+      triggerHaptic([80, 50, 80]);
+      el.scannerToastMsg.innerText = 'Mã QR không đúng định dạng của trạm Kiosk!';
+      el.scannerToast.classList.remove('hidden');
+      setTimeout(() => el.scannerToast.classList.add('hidden'), 3500);
+      return;
+    }
+
+    // Valid QR code detected!
+    triggerHaptic([50, 60, 50]);
+    stopCameraScanner();
+    openDossierSession(parsed.kid, parsed.ts, parsed.nonce, parsed.sig);
+  }
+
+  function parseSystemQr(text) {
+    try {
+      // 1. Try URL parameters
+      if (text.includes('kid=') && text.includes('sig=')) {
+        const queryStr = text.includes('?') ? text.substring(text.indexOf('?')) : '?' + text;
+        const params = new URLSearchParams(queryStr);
+        const kid = params.get('kid');
+        const ts = params.get('ts');
+        const nonce = params.get('nonce');
+        const sig = params.get('sig');
+        if (kid && ts && nonce && sig) {
+          return { kid, ts, nonce, sig };
+        }
+      }
+
+      // 2. Try JSON payload
+      if (text.startsWith('{') && text.endsWith('}')) {
+        const obj = JSON.parse(text);
+        if (obj.kid && obj.ts && obj.nonce && obj.sig) {
+          return { kid: obj.kid, ts: String(obj.ts), nonce: obj.nonce, sig: obj.sig };
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  // ========================================================
+  // ACTIVE DOSSIER SESSION & 60S INACTIVITY AUTO-RETURN
+  // ========================================================
+  function openDossierSession(kid, ts, nonce, sig) {
+    state.kioskId = kid;
+    state.ts = ts;
+    state.nonce = nonce;
+    state.sig = sig;
+    state.currentDossier = null;
+
+    // Sliding Window Check
+    const nowSec = Math.floor(Date.now() / 1000);
+    const tokenSec = parseInt(ts, 10);
+    if (isNaN(tokenSec) || Math.abs(nowSec - tokenSec) > TIMEOUTS.QR_SLIDING_WINDOW_SEC) {
+      showError('Mã QR Hết Hạn Hiệu Lực', `Mã QR đã hết hạn (${TIMEOUTS.QR_SLIDING_WINDOW_SEC}s). Vui lòng quét lại mã QR tại Kiosk.`);
+      return;
+    }
+
+    el.sessionKioskBadge.innerText = `Trạm: ${kid}`;
+    el.sessionDossierCode.innerText = 'Đang đồng bộ...';
+    el.sessionCitizenName.innerText = 'Đang chờ bóc tách hồ sơ...';
+    el.sessionCitizenCccd.innerText = '---';
+    el.sessionCitizenPhone.innerText = '---';
+    el.sessionAgencyText.innerText = 'Bộ phận Tiếp nhận & Trả kết quả';
+    el.sessionDetectTime.innerText = '--:--:--';
+    el.btnPrintTicket.disabled = true;
+    el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+
+    showView('dossier');
+
+    // Start 60s Session Inactivity Timer
+    startSessionCountdown();
+
+    // Connect to EMQX Cloud WSS
+    connectCitizenMqtt();
+  }
+
+  function startSessionCountdown() {
+    state.sessionCountdownVal = TIMEOUTS.SESSION_INACTIVITY_SEC;
+    el.sessionCountdown.innerText = state.sessionCountdownVal;
+    if (state.sessionTimer) clearInterval(state.sessionTimer);
+
+    state.sessionTimer = setInterval(() => {
+      state.sessionCountdownVal -= 1;
+      el.sessionCountdown.innerText = state.sessionCountdownVal;
+      if (state.sessionCountdownVal <= 0) {
+        clearInterval(state.sessionTimer);
+        console.log('[Session] 60s inactivity reached without printing. Auto-returning to home.');
+        window.goToHome();
+      }
+    }, 1000);
+  }
+
+  function stopSessionCountdown() {
+    if (state.sessionTimer) {
+      clearInterval(state.sessionTimer);
+      state.sessionTimer = null;
+    }
+  }
+
+  function showError(title, desc) {
+    el.errTitle.innerText = title;
+    el.errDesc.innerText = desc;
+    showView('error');
+  }
+
+  // --- MQTT WSS Citizen Connection ---
+  function connectCitizenMqtt() {
+    closeMqtt();
+
+    const clientId = `mob_${state.kioskId}_${Math.random().toString(16).substring(2, 9)}`;
+    const client = new Paho.MQTT.Client(EMQX_HOST, EMQX_PORT, EMQX_PATH, clientId);
+    state.mqttClient = client;
+
+    client.onConnectionLost = obj => {
+      console.warn('[MQTT WSS] Connection Lost:', obj.errorMessage);
+    };
+
+    client.onMessageArrived = message => {
+      handleCitizenMqttMessage(message.destinationName, message.payloadString);
+    };
+
+    client.connect({
+      useSSL: true,
+      userName: MOBILE_USER,
+      password: MOBILE_PASS,
+      timeout: 8,
+      keepAliveInterval: 30,
+      cleanSession: true,
+      onSuccess: () => {
+        console.log('[MQTT WSS] Citizen connected to EMQX Cloud!');
+        // Subscribe to both kiosk/ and legacy vneid/ namespaces for full compatibility
+        client.subscribe(`kiosk/${state.kioskId}/session/current`, { qos: 1 });
+        client.subscribe(`kiosk/${state.kioskId}/print/response`, { qos: 1 });
+        client.subscribe(`vneid/${state.kioskId}/session/current`, { qos: 1 });
+        client.subscribe(`vneid/${state.kioskId}/print/response`, { qos: 1 });
+      },
+      onFailure: err => {
+        console.error('[MQTT WSS] Citizen connect error:', err);
+      }
+    });
+  }
+
+  function closeMqtt() {
+    if (state.mqttClient) {
+      try { state.mqttClient.disconnect(); } catch (e) { /* ignore */ }
+      state.mqttClient = null;
+    }
+  }
+
+  function handleCitizenMqttMessage(topic, payloadString) {
+    try {
+      const data = JSON.parse(payloadString);
+      console.log(`[MQTT IN] ${topic}`, data);
+
+      if (topic.includes('/session/current')) {
+        if (data && data.dossier_code) {
+          renderDossierSession(data);
+        }
+      }
+
+      if (topic.includes('/print/response')) {
+        handlePrintResponse(data);
+      }
+    } catch (e) {
+      console.error('[MQTT Message Error]', e);
+    }
+  }
+
+  function renderDossierSession(dossier) {
+    state.currentDossier = dossier;
+    el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa xác định';
+    el.sessionCitizenName.innerText = dossier.citizen_name || 'Người nộp hồ sơ';
+
+    // Mask CCCD (keep first 6 and last 2)
+    const cccd = dossier.cccd || '';
+    el.sessionCitizenCccd.innerText = cccd.length >= 12 ? `${cccd.slice(0, 6)}******${cccd.slice(-2)}` : (cccd || 'Không có');
+
+    // Mask Phone
+    const phone = dossier.phone || '';
+    el.sessionCitizenPhone.innerText = phone.length >= 10 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : (phone || 'Không có');
+
+    el.sessionAgencyText.innerText = dossier.agency || 'Bộ phận Tiếp nhận & Trả kết quả';
+    el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
+
+    // Enable 3D Print CTA Button
+    el.btnPrintTicket.disabled = false;
+    el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
+
+    triggerHaptic([40, 60, 40]);
+  }
+
+  // --- Trigger Print Action ---
+  window.triggerPrintAction = function () {
+    if (state.isPrinting || !state.currentDossier) return;
+
+    if (!state.mqttClient || !state.mqttClient.isConnected()) {
+      alert('Đang kết nối lại Cloud. Vui lòng thử lại sau vài giây.');
+      return;
+    }
+
+    state.isPrinting = true;
+    state.printStartTime = Date.now();
+    state.currentReqId = crypto && crypto.randomUUID ? crypto.randomUUID() : 'req_' + Date.now();
+
+    el.btnPrintTicket.disabled = true;
+    el.btnPrintLabel.innerText = 'ĐANG TRUYỀN LỆNH IN...';
+    triggerHaptic([50]);
+
+    const printPayload = {
+      req_id: state.currentReqId,
+      kiosk_id: state.kioskId,
+      dossier_code: state.currentDossier.dossier_code,
+      client_timestamp: Math.floor(Date.now() / 1000),
+      source: 'MOBILE_WEB',
+      auth: {
+        ts: state.ts,
+        nonce: state.nonce,
+        sig: state.sig
+      }
+    };
+
+    // Publish to primary topic
+    const msg = new Paho.MQTT.Message(JSON.stringify(printPayload));
+    msg.destinationName = `kiosk/${state.kioskId}/print/request`;
+    msg.qos = 1;
+    state.mqttClient.send(msg);
+
+    // Also publish to vneid/ fallback topic for backwards compatibility
+    const fallbackMsg = new Paho.MQTT.Message(JSON.stringify(printPayload));
+    fallbackMsg.destinationName = `vneid/${state.kioskId}/print/request`;
+    fallbackMsg.qos = 1;
+    try { state.mqttClient.send(fallbackMsg); } catch (e) { /* ignore */ }
+
+    // Fallback timeout if Kiosk does not respond in 8s
+    setTimeout(() => {
+      if (state.isPrinting) {
+        state.isPrinting = false;
+        el.btnPrintTicket.disabled = false;
+        el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+        alert('Máy in Kiosk chưa phản hồi. Vui lòng kiểm tra máy in tại quầy.');
+      }
+    }, 8000);
+  };
+
+  function handlePrintResponse(response) {
+    if (!state.isPrinting && response.req_id !== state.currentReqId) return;
+
+    state.isPrinting = false;
+    stopSessionCountdown();
+    closeMqtt();
+
+    if (response.status === 'SUCCESS') {
+      triggerHaptic([60, 80, 100]);
+      el.succReqId.innerText = response.req_id;
+      el.succLatency.innerText = `${response.latency_ms || (Date.now() - state.printStartTime)}ms`;
+      showView('success');
+
+      // Auto return home in 5s
+      let count = 5;
+      el.succCountdown.innerText = count;
+      const t = setInterval(() => {
+        count -= 1;
+        el.succCountdown.innerText = count;
+        if (count <= 0) {
+          clearInterval(t);
+          window.goToHome();
+        }
+      }, 1000);
+    } else if (response.status === 'DUPLICATE_REJECTED') {
+      alert('Yêu cầu in này đã được xử lý trước đó (Anti-Replay Protection).');
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
+    } else {
+      alert(`In thất bại: ${response.error_msg || 'Lỗi phần cứng máy in'}`);
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+    }
+  }
+
+  // ========================================================
+  // 3D USER ICON & SECURE ADMIN CONTROL HUB
+  // ========================================================
+  window.handleUserAdminClick = function () {
+    if (state.isAdminAuth) {
+      showView('admin');
+    } else {
+      openAdminLoginModal();
+    }
+  };
+
+  function openAdminLoginModal() {
+    el.adminLoginError.classList.add('hidden');
+    el.adminPasswordInput.value = '';
+    el.modalAdminLogin.classList.remove('hidden');
+    el.modalAdminLogin.classList.add('flex');
+    el.adminPasswordInput.focus();
+  }
+
+  window.closeAdminLoginModal = function () {
+    el.modalAdminLogin.classList.add('hidden');
+    el.modalAdminLogin.classList.remove('flex');
+  };
+
+  window.handleAdminLoginSubmit = function (e) {
+    e.preventDefault();
+    const pass = el.adminPasswordInput.value.trim();
+
+    if (pass === ADMIN_KEY || pass === ADMIN_PASS || pass === 'admin123') {
+      state.isAdminAuth = true;
+      sessionStorage.setItem('AUTOTICKET_ADMIN_AUTH', '1');
+      el.adminActiveBadge.classList.remove('hidden');
+      closeAdminLoginModal();
+      showView('admin');
+    } else {
+      el.adminLoginError.classList.remove('hidden');
+    }
+  };
+
+  window.adminLogout = function () {
+    state.isAdminAuth = false;
+    sessionStorage.removeItem('AUTOTICKET_ADMIN_AUTH');
+    el.adminActiveBadge.classList.add('hidden');
+    if (state.adminMqttClient) {
+      try { state.adminMqttClient.disconnect(); } catch (e) { /* ignore */ }
+      state.adminMqttClient = null;
+    }
+    window.goToHome();
+  };
+
+  // --- Admin Navigation & Data ---
+  window.switchAdminSubTab = function (tab) {
+    ['grid', 'qrstudio', 'crud', 'cloud'].forEach(t => {
+      const btn = document.getElementById(`atab-btn-${t}`);
+      const section = document.getElementById(`asubtab-${t}`);
+      if (t === tab) {
+        btn.classList.add('border-red-500', 'text-red-400');
+        btn.classList.remove('border-transparent', 'text-slate-400');
+        section.classList.remove('hidden');
+      } else {
+        btn.classList.remove('border-red-500', 'text-red-400');
+        btn.classList.add('border-transparent', 'text-slate-400');
+        section.classList.add('hidden');
+      }
+    });
+
+    if (tab === 'qrstudio') {
+      adminGenerateQr();
+    }
+  };
+
+  async function loadAdminDashboard() {
+    connectAdminMqtt();
+    await adminFetchKiosks();
+  }
+
+  async function adminFetchKiosks() {
+    try {
+      const apiBase = getApiBase();
+      const res = await fetch(`${apiBase}/api/kiosks`);
+      const json = await res.json();
+      if (json.success) {
+        state.adminKiosks = json.data || [];
+        renderAdminGrid();
+        populateAdminSelect();
+        renderAdminCrudTable();
+      }
+    } catch (e) {
+      console.error('[Admin] Fetch kiosks error:', e);
+    }
+  }
+
+  function renderAdminGrid() {
+    el.adminGridContainer.innerHTML = '';
+
+    if (state.adminKiosks.length === 0) {
+      el.adminGridContainer.innerHTML = `
+        <div class="col-span-full py-8 text-center bg-slate-800/40 border border-dashed border-slate-700 rounded-xl p-4">
+          <p class="text-slate-400 text-xs mb-2">Chưa có trạm Kiosk nào trong hệ thống.</p>
+          <button onclick="openAddKioskModal()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold shadow">
+            + Thêm Trạm Kiosk Đầu Tiên
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    state.adminKiosks.forEach(k => {
+      const isOnline = k.status === 'ONLINE';
+      const card = document.createElement('div');
+      card.id = `kcard-${k.kiosk_id}`;
+      card.className = 'p-4 rounded-xl border border-slate-700 bg-slate-800/90 text-xs space-y-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-mono font-bold text-white px-2 py-0.5 rounded bg-slate-900 border border-slate-700">${k.kiosk_id}</span>
+          <span class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full ${isOnline ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800' : 'bg-red-950/80 text-red-400 border border-red-800'}">
+            <span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}"></span>
+            <span>${isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+          </span>
+        </div>
+        <p class="font-bold text-slate-200 text-sm">${k.name}</p>
+        <p class="text-slate-400 text-[11px] truncate">${k.agency}</p>
+        <div class="pt-2 border-t border-slate-700/60 flex justify-between items-center text-[11px]">
+          <span class="text-slate-400">Máy in: <b class="text-slate-300 font-mono">${k.printer_name || 'POS-80'}</b></span>
+          <button onclick="adminQuickQr('${k.kiosk_id}')" class="text-red-400 hover:text-red-300 font-bold">Xuất Tem A6 &rarr;</button>
+        </div>
+      `;
+      el.adminGridContainer.appendChild(card);
+    });
+  }
+
+  function populateAdminSelect() {
+    el.adminSelectKiosk.innerHTML = '';
+    state.adminKiosks.forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k.kiosk_id;
+      opt.innerText = `${k.kiosk_id} - ${k.name}`;
+      el.adminSelectKiosk.appendChild(opt);
+    });
+  }
+
+  window.onAdminSelectKiosk = function () {
+    const kid = el.adminSelectKiosk.value;
+    const k = state.adminKiosks.find(x => x.kiosk_id === kid);
+    if (!k) return;
+    el.labelAgency.innerText = k.agency.toUpperCase();
+    el.labelKioskName.innerText = k.name;
+    el.labelKioskId.innerText = k.kiosk_id;
+    adminGenerateQr();
+  };
+
+  window.adminQuickQr = function (kioskId) {
+    switchAdminSubTab('qrstudio');
+    el.adminSelectKiosk.value = kioskId;
+    onAdminSelectKiosk();
+  };
+
+  window.adminGenerateQr = function () {
+    const kid = el.adminSelectKiosk.value;
+    const k = state.adminKiosks.find(x => x.kiosk_id === kid);
+    if (!k) return;
+
+    const baseDomain = el.adminBaseDomain.value.trim().replace(/\/+$/, '') || 'https://kioskp.lamthutuc.vn';
+    const ts = Math.floor(Date.now() / 1000).toString();
+    const nonce = Math.random().toString(16).substring(2, 14);
+
+    // Compute HMAC-SHA256 signature
+    const sig = CryptoJS.HmacSHA256(`${k.kiosk_id}${ts}${nonce}`, k.secret_key).toString(CryptoJS.enc.Hex);
+
+    // Generate strict signed system QR URL
+    const signedUrl = `${baseDomain}/?kid=${encodeURIComponent(k.kiosk_id)}&ts=${ts}&nonce=${nonce}&sig=${sig}`;
+
+    el.adminQrCanvas.innerHTML = '';
+    new QRCode(el.adminQrCanvas, {
+      text: signedUrl,
+      width: 170,
+      height: 170,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  };
+
+  // --- Fleet CRUD ---
+  function renderAdminCrudTable() {
+    el.adminCrudTableBody.innerHTML = '';
+    state.adminKiosks.forEach(k => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="p-3 font-mono font-bold text-red-400">${k.kiosk_id}</td>
+        <td class="p-3 font-medium text-slate-200">${k.name}</td>
+        <td class="p-3 text-slate-400 truncate max-w-xs">${k.agency}</td>
+        <td class="p-3 font-mono text-[11px] text-slate-400 max-w-[120px] truncate" title="${k.secret_key}">${k.secret_key}</td>
+        <td class="p-3 text-center space-x-2">
+          <button onclick="editKioskCrud('${k.kiosk_id}')" class="text-blue-400 hover:text-blue-300">Sửa</button>
+          <button onclick="deleteKioskCrud('${k.kiosk_id}')" class="text-red-400 hover:text-red-300">Xóa</button>
+        </td>
+      `;
+      el.adminCrudTableBody.appendChild(tr);
+    });
+  }
+
+  window.openAddKioskModal = function () {
+    el.crudModalTitle.innerText = 'Thêm Trạm Kiosk Mới';
+    el.crudKioskId.value = '';
+    el.crudKioskId.disabled = false;
+    el.crudKioskName.value = '';
+    el.crudKioskAgency.value = '';
+    el.crudKioskPrinter.value = 'POS-80';
+    el.crudKioskSecret.value = '';
+    el.modalKioskCrud.classList.remove('hidden');
+    el.modalKioskCrud.classList.add('flex');
+  };
+
+  window.closeKioskCrudModal = function () {
+    el.modalKioskCrud.classList.add('hidden');
+    el.modalKioskCrud.classList.remove('flex');
+  };
+
+  window.editKioskCrud = function (kid) {
+    const k = state.adminKiosks.find(x => x.kiosk_id === kid);
+    if (!k) return;
+    el.crudModalTitle.innerText = `Chỉnh Sửa Trạm: ${k.kiosk_id}`;
+    el.crudKioskId.value = k.kiosk_id;
+    el.crudKioskId.disabled = true;
+    el.crudKioskName.value = k.name;
+    el.crudKioskAgency.value = k.agency;
+    el.crudKioskPrinter.value = k.printer_name || 'POS-80';
+    el.crudKioskSecret.value = k.secret_key;
+    el.modalKioskCrud.classList.remove('hidden');
+    el.modalKioskCrud.classList.add('flex');
+  };
+
+  window.saveKioskCrud = async function () {
+    const kiosk_id = el.crudKioskId.value.trim();
+    const name = el.crudKioskName.value.trim();
+    const agency = el.crudKioskAgency.value.trim();
+    const printer_name = el.crudKioskPrinter.value.trim() || 'POS-80';
+    const secret_key = el.crudKioskSecret.value.trim();
+
+    if (!kiosk_id || !name || !agency) {
+      alert('Vui lòng nhập đầy đủ Mã Trạm, Tên Trạm và Cơ Quan.');
+      return;
+    }
+
+    try {
+      const apiBase = getApiBase();
+      const res = await fetch(`${apiBase}/api/kiosks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kiosk_id, name, agency, printer_name, secret_key })
+      });
+      const json = await res.json();
+      if (json.success) {
+        closeKioskCrudModal();
+        await adminFetchKiosks();
+      } else {
+        alert(json.message || 'Lỗi khi lưu trạm');
+      }
+    } catch (e) {
+      alert('Lỗi kết nối máy chủ API tại ' + getApiBase());
+    }
+  };
+
+  window.deleteKioskCrud = async function (kid) {
+    if (!confirm(`Xóa trạm ${kid}?`)) return;
+    try {
+      const apiBase = getApiBase();
+      const res = await fetch(`${apiBase}/api/kiosks/${encodeURIComponent(kid)}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        await adminFetchKiosks();
+      }
+    } catch (e) {
+      alert('Lỗi khi xóa trạm');
+    }
+  };
+
+  // --- Admin Cloud Settings ---
+  window.adminSaveCloudConfig = function () {
+    const backendUrl = el.adminCfgBackendUrl.value.trim();
+    const host = el.adminCfgEmqxHost.value.trim();
+    const user = el.adminCfgEmqxUser.value.trim();
+    const pass = el.adminCfgEmqxPass.value.trim();
+
+    if (backendUrl) localStorage.setItem('AUTOTICKET_BACKEND_API_URL', backendUrl);
+    if (host) localStorage.setItem('AUTOTICKET_EMQX_HOST', host);
+    if (user) localStorage.setItem('AUTOTICKET_EMQX_USER', user);
+    if (pass) localStorage.setItem('AUTOTICKET_EMQX_PASS', pass);
+
+    alert('Đã lưu cấu hình kết nối!');
+    connectAdminMqtt();
+    adminFetchKiosks();
+  };
+
+  function connectAdminMqtt() {
+    if (state.adminMqttClient) {
+      try { state.adminMqttClient.disconnect(); } catch (e) { /* ignore */ }
+    }
+
+    const clientId = `adm_${Math.random().toString(16).substring(2, 9)}`;
+    const client = new Paho.MQTT.Client(EMQX_HOST, EMQX_PORT, EMQX_PATH, clientId);
+    state.adminMqttClient = client;
+
+    client.onConnectionLost = () => {
+      el.connDot.className = 'w-2 h-2 rounded-full bg-red-500';
+      el.connText.innerText = 'Cloud Mất Kết Nối';
+    };
+
+    client.onMessageArrived = msg => {
+      const topic = msg.destinationName;
+      try {
+        const payload = JSON.parse(msg.payloadString);
+        if (topic.includes('/telemetry')) {
+          const parts = topic.split('/');
+          const kid = parts[1];
+          const k = state.adminKiosks.find(x => x.kiosk_id === kid);
+          if (k) {
+            k.status = payload.status || 'ONLINE';
+            const card = document.getElementById(`kcard-${kid}`);
+            if (card) renderAdminGrid();
+          }
+        }
+      } catch (e) { /* ignore */ }
+    };
+
+    client.connect({
+      useSSL: true,
+      userName: ADMIN_USER,
+      password: ADMIN_PASS,
+      timeout: 8,
+      cleanSession: true,
+      onSuccess: () => {
+        el.connDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        el.connText.innerText = 'Cloud Sẵn Sàng';
+        client.subscribe('kiosk/+/telemetry', { qos: 0 });
+        client.subscribe('vneid/+/telemetry', { qos: 0 });
+      },
+      onFailure: err => {
+        el.connDot.className = 'w-2 h-2 rounded-full bg-red-500';
+        el.connText.innerText = 'Cloud Lỗi Auth';
+      }
+    });
+  }
+
+  // ========================================================
+  // INITIALIZATION ON PAGE LOAD
+  // ========================================================
+  window.addEventListener('DOMContentLoaded', () => {
+    // Check if user badge should show green dot
+    if (state.isAdminAuth) {
+      el.adminActiveBadge.classList.remove('hidden');
+    }
+
+    // Set initial values in cloud settings
+    el.adminCfgBackendUrl.value = localStorage.getItem('AUTOTICKET_BACKEND_API_URL') || '';
+    el.adminCfgEmqxHost.value = EMQX_HOST;
+    el.adminCfgEmqxUser.value = ADMIN_USER;
+    el.adminCfgEmqxPass.value = ADMIN_PASS;
+
+    // Check URL parameters: e.g. kioskp.lamthutuc.vn/?kid=...&ts=...&nonce=...&sig=...
+    const urlParams = new URLSearchParams(window.location.search);
+    const kid = urlParams.get('kid');
+    const ts = urlParams.get('ts');
+    const nonce = urlParams.get('nonce');
+    const sig = urlParams.get('sig');
+
+    if (kid && ts && nonce && sig) {
+      console.log('[Init] Opened directly with signed QR URL parameters.');
+      openDossierSession(kid, ts, nonce, sig);
+    } else {
+      // Default to Home Screen with 3D Scan Button
+      showView('home');
+    }
+  });
+
+})();

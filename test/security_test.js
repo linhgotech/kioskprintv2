@@ -1,11 +1,11 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Security Audit Test Suite
+ * AutoTicket Enterprise v2 - Security Audit Test Suite
  * Validates:
  * 1. HMAC-SHA256 Signature Tampering rejection
  * 2. Sliding Window (< 60s) Expiration rejection
  * 3. Anti-Replay Idempotency Ring-Buffer (Duplicate req_id detection)
  * 4. Cross-Tenant Eavesdropping Protection
- * Author: AGENT 7 (QA/QC, Security & Load Testing Specialist)
+ * Author: QA/QC & Security Lead
  */
 
 const crypto = require('node:crypto');
@@ -83,7 +83,7 @@ class SecurityEngineAudit {
 // --- Test Runner ---
 function runSecurityTests() {
   console.log('=================================================================');
-  console.log('   VNeID AutoTicket Enterprise v2 - Automated Security Audit     ');
+  console.log('   AutoTicket Enterprise v2 - Automated Security Audit           ');
   console.log('=================================================================\n');
 
   const engine = new SecurityEngineAudit(STATION.secret_key, 60);

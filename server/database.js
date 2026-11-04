@@ -1,14 +1,14 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Database Module
+ * AutoTicket Enterprise v2 - Database Module
  * Uses Node.js 22+ built-in node:sqlite (Zero external C++ binary dependencies)
- * Author: AGENT 6 (Back-End & Database Specialist)
+ * Author: Back-End & Database Specialist
  */
 
 const { DatabaseSync } = require('node:sqlite');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'vneid_kiosk.db');
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'kiosk.db');
 
 class KioskDatabase {
   constructor(dbPath = DB_PATH) {

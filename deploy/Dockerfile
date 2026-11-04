@@ -11,7 +11,7 @@ WORKDIR /app
 # Set production environment
 ENV NODE_ENV=production
 ENV PORT=3000
-ENV DB_PATH=/app/data/vneid_kiosk.db
+ENV DB_PATH=/app/data/kiosk.db
 
 # Create persistent storage volume mountpoint
 RUN mkdir -p /app/data && chown -R node:node /app

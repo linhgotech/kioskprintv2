@@ -1,8 +1,8 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Windows Background Silent Agent
+ * AutoTicket Enterprise v2 - Windows Background Silent Agent
  * Headless entrypoint hosting Local WebSocket Ingestion Server,
  * EMQX Cloud MQTTS TLS connection, and Win32 RAW ESC/POS Hardware Spooler.
- * Author: AGENT 6 (Windows Edge Developer) & AGENT 1 (Project Manager)
+ * Author: Windows Edge Developer
  */
 
 using System;
@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace VNeID.KioskAgent
+namespace AutoTicket.KioskAgent
 {
     public class KioskConfigRoot
     {
@@ -66,7 +66,7 @@ namespace VNeID.KioskAgent
         private static async Task Main(string[] args)
         {
             Console.WriteLine("==================================================================");
-            Console.WriteLine("  VNeID AutoTicket Enterprise v2 - Windows Background Silent Agent");
+            Console.WriteLine("  AutoTicket Enterprise v2 - Windows Background Silent Agent      ");
             Console.WriteLine("  Architecture: Cloud IoT MQTTS + Win32 winspool.drv RAW Driver   ");
             Console.WriteLine("==================================================================");
 

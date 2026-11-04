@@ -1,15 +1,15 @@
 /**
- * VNeID AutoTicket Enterprise v2 - Security & Cryptographic Engine
+ * AutoTicket Enterprise v2 - Security & Cryptographic Engine
  * Enforces: HMAC-SHA256 Token Signature Verification,
  * Sliding Window Time Drift Protection, and Nonce Ring-Buffer Anti-Replay Idempotency Filter.
- * Author: AGENT 4 (Software Architect & Security Lead)
+ * Author: Software Architect & Security Lead
  */
 
 using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace VNeID.KioskAgent
+namespace AutoTicket.KioskAgent
 {
     public class SecurityValidator
     {

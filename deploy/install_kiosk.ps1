@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-    VNeID AutoTicket Enterprise v2 - 60-Second Kiosk Station Rollout Script
+    AutoTicket Enterprise v2 - 60-Second Kiosk Station Rollout Script
 .DESCRIPTION
     Automates deployment of Kiosk Background Agent on Windows:
     1. Detects USB Thermal Printer (POS-80 / Xprinter / Epson)
-    2. Provisions directory C:\ProgramData\VNeID_KioskAgent
+    2. Provisions directory C:\ProgramData\AutoTicket_KioskAgent
     3. Generates hardened appsettings.json with Unique Secret Key
     4. Registers Windows User Startup Run key
     5. Configures Localhost Inbound Firewall for Extension (Port 8765)
     6. Starts Silent Agent background process
 .NOTES
-    Author: AGENT 8 (DevOps & Multi-Kiosk Rollout Specialist)
+    Author: DevOps & Multi-Kiosk Rollout Specialist
 #>
 
 [CmdletBinding()]
@@ -31,7 +31,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "==========================================================================" -ForegroundColor Red
-Write-Host "  VNeID AutoTicket Enterprise v2 - Triển Khai Trạm Kiosk Tự Động (60s)    " -ForegroundColor Yellow
+Write-Host "  AutoTicket Enterprise v2 - Triển Khai Trạm Kiosk Tự Động (60s)          " -ForegroundColor Yellow
 Write-Host "==========================================================================" -ForegroundColor Red
 
 # 1. Detect USB Thermal Printers
@@ -51,7 +51,7 @@ if ($thermalPrinter) {
 }
 
 # 2. Provision Target Directory
-$installDir = "C:\ProgramData\VNeID_KioskAgent"
+$installDir = "C:\ProgramData\AutoTicket_KioskAgent"
 Write-Host "`n[2/6] Khởi tạo thư mục cài đặt: $installDir..." -ForegroundColor Cyan
 if (-not (Test-Path $installDir)) {
     New-Item -ItemType Directory -Path $installDir -Force | Out-Null
@@ -121,7 +121,7 @@ if (Test-Path $sourceBin) {
 # 6. Register Windows Startup (Registry)
 Write-Host "`n[5/6] Đăng ký tự động khởi động cùng Windows (User Startup)..." -ForegroundColor Cyan
 $regKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-$regValueName = "VNeID_KioskAgent"
+$regValueName = "AutoTicket_KioskAgent"
 $regValueData = "`"$targetBin`""
 Set-ItemProperty -Path $regKey -Name $regValueName -Value $regValueData
 Write-Host " -> Đã đăng ký Registry Run Key: $regValueName" -ForegroundColor Green
@@ -129,7 +129,7 @@ Write-Host " -> Đã đăng ký Registry Run Key: $regValueName" -ForegroundColo
 # 7. Configure Localhost Firewall Rule
 Write-Host "`n[6/6] Mở cổng giao tiếp cục bộ 8765 (Localhost Only)..." -ForegroundColor Cyan
 try {
-    netsh advfirewall firewall add rule name="VNeID_KioskAgent_LocalWS" dir=in action=allow protocol=TCP localport=8765 remoteip=127.0.0.1 | Out-Null
+    netsh advfirewall firewall add rule name="AutoTicket_KioskAgent_LocalWS" dir=in action=allow protocol=TCP localport=8765 remoteip=127.0.0.1 | Out-Null
     Write-Host " -> Quy tắc tường lửa đã được thiết lập." -ForegroundColor Green
 } catch {
     Write-Host " -> Bỏ qua cấu hình Firewall (Yêu cầu quyền Administrator nếu cần)." -ForegroundColor Yellow

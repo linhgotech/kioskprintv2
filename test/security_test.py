@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-VNeID AutoTicket Enterprise v2 - Security Audit Test Suite (Python 3)
+AutoTicket Enterprise v2 - Security Audit Test Suite (Python 3)
 Validates HMAC-SHA256, Sliding Window (<60s), and Nonce Ring-Buffer Anti-Replay.
-Author: AGENT 7 (QA/QC, Security & Load Testing Specialist)
+Author: QA/QC & Security Lead
 """
 
 import hmac
@@ -73,7 +73,7 @@ class SecurityEngineAudit:
 
 def run_tests():
     print("=" * 65)
-    print("   VNeID AutoTicket Enterprise v2 - Python Security Audit Suite   ")
+    print("   AutoTicket Enterprise v2 - Python Security Audit Suite      ")
     print("=" * 65)
 
     engine = SecurityEngineAudit(STATION["secret_key"])

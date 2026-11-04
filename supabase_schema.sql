@@ -1,5 +1,5 @@
 -- ==============================================================================
--- VNeID AutoTicket Enterprise v2 - Supabase PostgreSQL Database Schema
+-- AutoTicket Enterprise v2 - Supabase PostgreSQL Database Schema
 -- Production Ready for Supabase SQL Editor
 -- Compatibility: PostgreSQL 14 / 15 / 16 / Supabase Cloud
 -- ==============================================================================

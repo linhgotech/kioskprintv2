@@ -3,9 +3,8 @@
   "cleanUrls": true,
   "outputDirectory": "frontend",
   "rewrites": [
-    { "source": "/", "destination": "/admin.html" },
-    { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/k", "destination": "/client.html" },
-    { "source": "/kiosk", "destination": "/client.html" }
+    { "source": "/k", "destination": "/index.html" },
+    { "source": "/client", "destination": "/index.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
