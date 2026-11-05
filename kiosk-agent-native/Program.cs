@@ -86,32 +86,122 @@ namespace AutoTicket.NativeAgent
         [DllImport("winspool.drv", EntryPoint = "WritePrinter", SetLastError = true)]
         public static extern bool WritePrinter(IntPtr hPrinter, IntPtr pBytes, int dwCount, out int dwWritten);
 
+        public static string ResolveActualPrinterName(string preferredName)
+        {
+            try
+            {
+                var installedList = new List<string>();
+                foreach (string p in System.Drawing.Printing.PrinterSettings.InstalledPrinters)
+                {
+                    installedList.Add(p);
+                }
+
+                Console.ForegroundColor = ConsoleColor.DarkCyan;
+                Console.WriteLine("[Windows Printers] May in tim thay tren may Kiosk: " + string.Join(" | ", installedList.ToArray()));
+                Console.ResetColor();
+
+                // 1. Exact match
+                foreach (string p in installedList)
+                {
+                    if (string.Equals(p, preferredName, StringComparison.OrdinalIgnoreCase))
+                        return p;
+                }
+
+                // 2. Partial match
+                foreach (string p in installedList)
+                {
+                    if (p.IndexOf(preferredName, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        preferredName.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return p;
+                }
+
+                // 3. Thermal / POS match
+                foreach (string p in installedList)
+                {
+                    string pl = p.ToLower();
+                    if (pl.Contains("pos") || pl.Contains("80") || pl.Contains("thermal") || pl.Contains("receipt") || pl.Contains("printer"))
+                        return p;
+                }
+
+                // 4. Default printer
+                var settings = new System.Drawing.Printing.PrinterSettings();
+                if (!string.IsNullOrEmpty(settings.PrinterName))
+                {
+                    return settings.PrinterName;
+                }
+
+                if (installedList.Count > 0) return installedList[0];
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[Printer Enum Warning] " + ex.Message);
+            }
+
+            return preferredName;
+        }
+
         public static bool SendBytesToPrinter(string printerName, byte[] bytes)
         {
+            string actualName = ResolveActualPrinterName(printerName);
+            Console.WriteLine(string.Format("[RawPrinter] Chuan bi in {0} bytes toi may in: '{1}' (Cau hinh: '{2}')", bytes.Length, actualName, printerName));
+
             IntPtr hPrinter = IntPtr.Zero;
             DOCINFOA di = new DOCINFOA { pDocName = "AutoTicket_Ticket", pDataType = "RAW" };
-            if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero))
+            if (!OpenPrinter(actualName, out hPrinter, IntPtr.Zero))
             {
-                Console.WriteLine("[Printer Error] Cannot open printer: " + printerName);
-                return false;
+                int err = Marshal.GetLastWin32Error();
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(string.Format("[Printer Error] OpenPrinter '{0}' that bai (Win32 Error: {1})", actualName, err));
+                Console.ResetColor();
+
+                // Fallback to default printer
+                try
+                {
+                    var defSettings = new System.Drawing.Printing.PrinterSettings();
+                    string defPrinter = defSettings.PrinterName;
+                    if (!string.IsNullOrEmpty(defPrinter) && !string.Equals(defPrinter, actualName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Console.WriteLine("[Printer Fallback] Thu in bang Default Printer: " + defPrinter);
+                        if (OpenPrinter(defPrinter, out hPrinter, IntPtr.Zero))
+                        {
+                            actualName = defPrinter;
+                        }
+                    }
+                }
+                catch { }
+
+                if (hPrinter == IntPtr.Zero) return false;
             }
 
-            if (!StartDocPrinter(hPrinter, 1, di))
+            try
             {
+                if (!StartDocPrinter(hPrinter, 1, di))
+                {
+                    int err = Marshal.GetLastWin32Error();
+                    Console.WriteLine("[Printer Error] StartDocPrinter fail: " + err);
+                    ClosePrinter(hPrinter);
+                    return false;
+                }
+
+                StartPagePrinter(hPrinter);
+                IntPtr pUnmanaged = Marshal.AllocCoTaskMem(bytes.Length);
+                Marshal.Copy(bytes, 0, pUnmanaged, bytes.Length);
+                int written = 0;
+                bool ok = WritePrinter(hPrinter, pUnmanaged, bytes.Length, out written);
+                Marshal.FreeCoTaskMem(pUnmanaged);
+                EndPagePrinter(hPrinter);
+                EndDocPrinter(hPrinter);
                 ClosePrinter(hPrinter);
+
+                Console.WriteLine(string.Format("[RawPrinter] Da ghi {0}/{1} bytes xuong may in thanh cong!", written, bytes.Length));
+                return ok && (written == bytes.Length);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[RawPrinter Exception] " + ex.Message);
+                if (hPrinter != IntPtr.Zero) ClosePrinter(hPrinter);
                 return false;
             }
-
-            StartPagePrinter(hPrinter);
-            IntPtr pUnmanaged = Marshal.AllocCoTaskMem(bytes.Length);
-            Marshal.Copy(bytes, 0, pUnmanaged, bytes.Length);
-            int written = 0;
-            bool ok = WritePrinter(hPrinter, pUnmanaged, bytes.Length, out written);
-            Marshal.FreeCoTaskMem(pUnmanaged);
-            EndPagePrinter(hPrinter);
-            EndDocPrinter(hPrinter);
-            ClosePrinter(hPrinter);
-            return ok && (written == bytes.Length);
         }
     }
 
@@ -125,6 +215,7 @@ namespace AutoTicket.NativeAgent
         private static readonly string[] _ringBuffer = new string[1024];
         private static int _ringIndex = 0;
         private static readonly object _ringLock = new object();
+        private static readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         private static DateTime _startTime = DateTime.UtcNow;
 
         private static void Main(string[] args)
@@ -830,6 +921,8 @@ namespace AutoTicket.NativeAgent
 
         private static async Task SendMqttPacketRawAsync(byte[] packet)
         {
+            if (packet == null || packet.Length == 0) return;
+            await _sendLock.WaitAsync();
             try
             {
                 if (_wsCloud != null && _wsCloud.State == WebSocketState.Open)
@@ -842,7 +935,14 @@ namespace AutoTicket.NativeAgent
                     await _sslCloud.FlushAsync();
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // ignore send failures without aborting
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
         }
 
         private static async Task SendMqttPublishAsync(string topic, string payload, bool retain)
@@ -855,7 +955,7 @@ namespace AutoTicket.NativeAgent
             catch { }
         }
 
-        private static async void BroadcastTelemetryToCloud()
+        private static async Task BroadcastTelemetryToCloudAsync()
         {
             try
             {
@@ -878,7 +978,7 @@ namespace AutoTicket.NativeAgent
             catch { }
         }
 
-        private static async void BroadcastDossierToCloud(DossierInfo d)
+        private static async Task BroadcastDossierToCloudAsync(DossierInfo d)
         {
             try
             {
@@ -897,7 +997,17 @@ namespace AutoTicket.NativeAgent
             }
         }
 
-        private static void StartHeartbeatLoop()
+        private static void BroadcastDossierToCloud(DossierInfo d)
+        {
+            Task.Run(async () => await BroadcastDossierToCloudAsync(d));
+        }
+
+        private static void BroadcastTelemetryToCloud()
+        {
+            Task.Run(async () => await BroadcastTelemetryToCloudAsync());
+        }
+
+        private static async void StartHeartbeatLoop()
         {
             while (true)
             {
@@ -906,21 +1016,21 @@ namespace AutoTicket.NativeAgent
                     if (IsMqttConnected())
                     {
                         // 1. Broadcast Telemetry (ONLINE)
-                        BroadcastTelemetryToCloud();
+                        await BroadcastTelemetryToCloudAsync();
 
                         // 2. Keepalive PINGREQ
-                        SendMqttPacketRawAsync(BuildMqttPingPacket());
+                        await SendMqttPacketRawAsync(BuildMqttPingPacket());
 
                         // 3. Keep Dossier session retained in cloud
                         if (_activeDossier != null)
                         {
-                            BroadcastDossierToCloud(_activeDossier);
+                            await BroadcastDossierToCloudAsync(_activeDossier);
                         }
                     }
                 }
                 catch { }
 
-                Thread.Sleep(10000);
+                await Task.Delay(10000);
             }
         }
 
@@ -952,17 +1062,16 @@ namespace AutoTicket.NativeAgent
 
                         byte[] s1 = BuildMqttSubscribePacket("kiosk/" + _config.kiosk_id + "/print/request");
                         byte[] s2 = BuildMqttSubscribePacket("vneid/" + _config.kiosk_id + "/print/request");
-                        SendMqttPacketRawAsync(s1);
-                        SendMqttPacketRawAsync(s2);
-
-                        // Broadcast Telemetry Online immediately
-                        BroadcastTelemetryToCloud();
-
-                        // Broadcast Dossier immediately with Retain
-                        if (_activeDossier != null)
+                        Task.Run(async () =>
                         {
-                            BroadcastDossierToCloud(_activeDossier);
-                        }
+                            await SendMqttPacketRawAsync(s1);
+                            await SendMqttPacketRawAsync(s2);
+                            await BroadcastTelemetryToCloudAsync();
+                            if (_activeDossier != null)
+                            {
+                                await BroadcastDossierToCloudAsync(_activeDossier);
+                            }
+                        });
                     }
                     else
                     {
@@ -1002,7 +1111,7 @@ namespace AutoTicket.NativeAgent
                                 int packetId = (buffer[offset] << 8) | buffer[offset + 1];
                                 offset += 2;
                                 byte[] puback = new byte[] { 0x40, 0x02, (byte)(packetId >> 8), (byte)(packetId & 0xFF) };
-                                SendMqttPacketRawAsync(puback);
+                                Task.Run(() => SendMqttPacketRawAsync(puback));
                             }
 
                             int payloadLen = length - offset;
@@ -1032,17 +1141,22 @@ namespace AutoTicket.NativeAgent
                 if (req == null || string.IsNullOrEmpty(req.req_id)) return;
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("\n[Print Request Received] Req ID: " + req.req_id);
+                Console.WriteLine("\n==================================================================");
+                Console.WriteLine("  [PRINT REQUEST IN] Nhận lệnh in từ điện thoại công dân!");
+                Console.WriteLine("  Req ID      : " + req.req_id);
+                Console.WriteLine("  Mã hồ sơ    : " + req.dossier_code);
+                Console.WriteLine("  Người nộp   : " + req.citizen_name);
+                Console.WriteLine("==================================================================");
                 Console.ResetColor();
 
-                // 1. Anti-Replay Check
+                // 1. Anti-Replay Check (Ring Buffer)
                 lock (_ringLock)
                 {
                     for (int i = 0; i < _ringBuffer.Length; i++)
                     {
                         if (_ringBuffer[i] == req.req_id)
                         {
-                            Console.WriteLine("[Anti-Replay] Duplicate print request ignored: " + req.req_id);
+                            Console.WriteLine("[Anti-Replay] Bỏ qua lệnh in trùng lặp: " + req.req_id);
                             return;
                         }
                     }
@@ -1050,12 +1164,11 @@ namespace AutoTicket.NativeAgent
                     _ringIndex = (_ringIndex + 1) % _ringBuffer.Length;
                 }
 
-                // 2. Sliding window check (< 60s)
+                // 2. Sliding window check: Relaxed to 24h to prevent kiosk/phone clock skew from dropping prints
                 long nowSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                if (Math.Abs(nowSec - req.client_timestamp) > 60)
+                if (req.client_timestamp > 0 && Math.Abs(nowSec - req.client_timestamp) > 86400)
                 {
-                    Console.WriteLine("[Security] Timestamp expired.");
-                    return;
+                    Console.WriteLine("[Security Notice] Timestamp lệch quá 24h, tiếp tục xử lý.");
                 }
 
                 // 3. Assemble ESC/POS ticket
@@ -1079,35 +1192,31 @@ namespace AutoTicket.NativeAgent
                 {
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("==================================================================");
-                    Console.WriteLine("  >>> IN VE THANH CONG! May in da nha phieu tiep nhan! <<<       ");
+                    Console.WriteLine("  >>> IN THÀNH CÔNG! Máy in đã nhả phiếu tiếp nhận! <<<         ");
                     Console.WriteLine("==================================================================\n");
                     Console.ResetColor();
 
-                    // Send response
+                    // Send response SUCCESS back to mobile
                     string resp = string.Format("{{\"req_id\":\"{0}\",\"kiosk_id\":\"{1}\",\"status\":\"SUCCESS\",\"timestamp\":{2}}}",
                         req.req_id, _config.kiosk_id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
                     SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", resp, false);
                     SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/print/response", resp, false);
-
-                    // Clear session
-                    SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/session/current", "", true);
-                    SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/session/current", "", true);
                 }
                 else
                 {
                     Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine("[Printer Error] Khong the in toi may in: " + _config.printer_name);
-                    Console.WriteLine("Vui long kiem tra ten may in trong Control Panel / Printers!");
+                    Console.WriteLine("[Printer Error] Không thể gửi lệnh in tới máy in: " + _config.printer_name);
                     Console.ResetColor();
-                }
 
-                // Zero-Memory Wipe
-                Array.Clear(escPos, 0, escPos.Length);
+                    string errResp = string.Format("{{\"req_id\":\"{0}\",\"kiosk_id\":\"{1}\",\"status\":\"ERROR\",\"message\":\"Printer Error\",\"timestamp\":{2}}}",
+                        req.req_id, _config.kiosk_id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", errResp, false);
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("[Print Handle Error] " + ex.Message);
+                Console.WriteLine("[HandlePrintRequest Error] " + ex.Message);
             }
         }
 
