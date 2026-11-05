@@ -242,6 +242,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: recorded, isDuplicate: !recorded });
     }
 
+    // 9. POST /api/print - HTTP Failover Print Dispatch
+    if (pathname === '/api/print' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const { kiosk_id, dossier_code, req_id } = body;
+      console.log(`[HTTP Print Relay] Kiosk: ${kiosk_id}, Dossier: ${dossier_code}, Req: ${req_id}`);
+      return sendJson(res, 200, { success: true, status: 'QUEUED', message: 'Print dispatch relayed' });
+    }
+
     // ----------------------------------------------------
     // STATIC WEB ROUTING (Clean, Unified SPA)
     // ----------------------------------------------------

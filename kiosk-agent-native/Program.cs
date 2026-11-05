@@ -217,6 +217,9 @@ namespace AutoTicket.NativeAgent
         private static readonly object _ringLock = new object();
         private static readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         private static DateTime _startTime = DateTime.UtcNow;
+        private static readonly HashSet<string> _printedDossiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object _historyLock = new object();
+        private static string _historyFile = "";
 
         private static void Main(string[] args)
         {
@@ -243,6 +246,7 @@ namespace AutoTicket.NativeAgent
             Console.ResetColor();
 
             LoadConfig();
+            InitPrintedHistory();
 
             // Default active dossier for immediate response
             _activeDossier = new DossierInfo
@@ -260,7 +264,16 @@ namespace AutoTicket.NativeAgent
             Console.WriteLine("  Cơ quan     : " + _config.agency);
             Console.WriteLine("  Máy in USB  : " + _config.printer_name);
             Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + " (Ports: " + _config.emqx_port + " WSS / 8883 TLS)");
-            Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/\n");
+            Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/");
+            Console.WriteLine("  [Bấm phím 'P' hoặc 'T' trên bàn phím bất cứ lúc nào để in thử trực tiếp]\n");
+
+            // Check command line for instant test print
+            if (args != null && args.Length > 0 && (args[0] == "--test-print" || args[0] == "-t"))
+            {
+                Console.WriteLine("[CLI] Tham so --test-print duoc truyen, thuc hien in thu phieu ngay...");
+                byte[] testEsc = BuildEscPosTicket(_activeDossier);
+                RawPrinter.SendBytesToPrinter(_config.printer_name, testEsc);
+            }
 
             // 1. Start Local HTTP Server for Extension Ingestion
             StartLocalHttpServer();
@@ -273,6 +286,9 @@ namespace AutoTicket.NativeAgent
 
             // 4. Start Heartbeat & Telemetry Loop (Keepalive & Retained State)
             Task.Run((Action)StartHeartbeatLoop);
+
+            // 5. Start Keyboard listener for instant manual test prints
+            Task.Run((Action)ListenToConsoleKeys);
 
             Console.WriteLine("[AutoTicket Agent] Running. Press Ctrl+C to stop.\n");
             Thread.Sleep(Timeout.Infinite);
@@ -875,23 +891,38 @@ namespace AutoTicket.NativeAgent
             }
         }
 
-        private static byte[] BuildMqttSubscribePacket(string topic)
+        private static ushort _subPacketIdCounter = 1;
+        private static byte[] BuildMqttSubscribePacket(params string[] topics)
         {
-            byte[] packetId = new byte[] { 0x00, 0x01 };
-            byte[] topicBuf = EncodeString(topic);
-            byte[] qos = new byte[] { 0x01 };
-
-            int bodyLen = packetId.Length + topicBuf.Length + qos.Length;
-            byte[] remLenBytes = EncodeRemainingLength(bodyLen);
-
-            using (var ms = new MemoryStream())
+            ushort pid;
+            lock (_ringLock)
             {
-                ms.WriteByte(0x82); // SUBSCRIBE
-                ms.Write(remLenBytes, 0, remLenBytes.Length);
-                ms.Write(packetId, 0, packetId.Length);
-                ms.Write(topicBuf, 0, topicBuf.Length);
-                ms.Write(qos, 0, qos.Length);
-                return ms.ToArray();
+                pid = _subPacketIdCounter++;
+                if (_subPacketIdCounter == 0) _subPacketIdCounter = 1;
+            }
+
+            using (var body = new MemoryStream())
+            {
+                body.WriteByte((byte)(pid >> 8));
+                body.WriteByte((byte)(pid & 0xFF));
+
+                foreach (var t in topics)
+                {
+                    byte[] tBytes = EncodeString(t);
+                    body.Write(tBytes, 0, tBytes.Length);
+                    body.WriteByte(0x01); // QoS 1
+                }
+
+                byte[] bodyArr = body.ToArray();
+                byte[] remLen = EncodeRemainingLength(bodyArr.Length);
+
+                using (var ms = new MemoryStream())
+                {
+                    ms.WriteByte(0x82); // SUBSCRIBE
+                    ms.Write(remLen, 0, remLen.Length);
+                    ms.Write(bodyArr, 0, bodyArr.Length);
+                    return ms.ToArray();
+                }
             }
         }
 
@@ -1044,47 +1075,15 @@ namespace AutoTicket.NativeAgent
         {
             try
             {
-                int packetType = buffer[0] >> 4;
-
-                // CONNACK (0x02)
-                if (packetType == 2)
+                int offset = 0;
+                while (offset < length)
                 {
-                    int returnCode = buffer[3];
-                    if (returnCode == 0)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine("------------------------------------------------------------------");
-                        Console.WriteLine("  [Cloud MQTT] BROKER AUTHENTICATED SUCCESSFULLY! (CONNACK OK)    ");
-                        Console.WriteLine("  [Station Ready] Trạm: " + _config.kiosk_id + " đã sẵn sàng in!");
-                        Console.WriteLine("  [Station Online] Telemetry Heartbeat Active (Status: ONLINE)   ");
-                        Console.WriteLine("------------------------------------------------------------------\n");
-                        Console.ResetColor();
+                    if (offset >= length) break;
+                    byte firstByte = buffer[offset];
+                    int packetType = firstByte >> 4;
+                    offset++;
 
-                        byte[] s1 = BuildMqttSubscribePacket("kiosk/" + _config.kiosk_id + "/print/request");
-                        byte[] s2 = BuildMqttSubscribePacket("vneid/" + _config.kiosk_id + "/print/request");
-                        Task.Run(async () =>
-                        {
-                            await SendMqttPacketRawAsync(s1);
-                            await SendMqttPacketRawAsync(s2);
-                            await BroadcastTelemetryToCloudAsync();
-                            if (_activeDossier != null)
-                            {
-                                await BroadcastDossierToCloudAsync(_activeDossier);
-                            }
-                        });
-                    }
-                    else
-                    {
-                        Console.ForegroundColor = ConsoleColor.Red;
-                        Console.WriteLine("[Cloud MQTT Auth Error] Code: " + returnCode);
-                        Console.ResetColor();
-                    }
-                }
-
-                // PUBLISH (0x03)
-                if (packetType == 3)
-                {
-                    int offset = 1;
+                    // Decode Remaining Length
                     int multiplier = 1;
                     int remLen = 0;
                     byte digit;
@@ -1096,41 +1095,166 @@ namespace AutoTicket.NativeAgent
                         multiplier *= 128;
                     } while ((digit & 0x80) != 0);
 
-                    if (offset + 2 <= length)
+                    int packetEnd = offset + remLen;
+                    if (packetEnd > length)
                     {
-                        int topicLen = (buffer[offset] << 8) | buffer[offset + 1];
-                        offset += 2;
-                        if (offset + topicLen <= length)
+                        // Fragmented packet or reached end of stream
+                        break;
+                    }
+
+                    // CONNACK (0x02)
+                    if (packetType == 2)
+                    {
+                        int returnCode = (offset + 1 < packetEnd) ? buffer[offset + 1] : 0;
+                        if (returnCode == 0)
                         {
-                            string topic = Encoding.UTF8.GetString(buffer, offset, topicLen);
-                            offset += topicLen;
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine("------------------------------------------------------------------");
+                            Console.WriteLine("  [Cloud MQTT] BROKER AUTHENTICATED SUCCESSFULLY! (CONNACK OK)    ");
+                            Console.WriteLine("  [Station Ready] Trạm: " + _config.kiosk_id + " đã sẵn sàng in!");
+                            Console.WriteLine("  [Station Online] Telemetry Heartbeat Active (Status: ONLINE)   ");
+                            Console.WriteLine("------------------------------------------------------------------\n");
+                            Console.ResetColor();
 
-                            int qos = (buffer[0] & 0x06) >> 1;
-                            if (qos > 0 && offset + 2 <= length)
-                            {
-                                int packetId = (buffer[offset] << 8) | buffer[offset + 1];
-                                offset += 2;
-                                byte[] puback = new byte[] { 0x40, 0x02, (byte)(packetId >> 8), (byte)(packetId & 0xFF) };
-                                Task.Run(() => SendMqttPacketRawAsync(puback));
-                            }
+                            byte[] subPacket = BuildMqttSubscribePacket(
+                                "kiosk/" + _config.kiosk_id + "/print/request",
+                                "vneid/" + _config.kiosk_id + "/print/request",
+                                "kiosk/" + _config.kiosk_id + "/command"
+                            );
 
-                            int payloadLen = length - offset;
-                            if (payloadLen > 0)
+                            Task.Run(async () =>
                             {
-                                string payloadStr = Encoding.UTF8.GetString(buffer, offset, payloadLen);
-                                if (topic.Contains("/print/request"))
+                                await SendMqttPacketRawAsync(subPacket);
+                                await BroadcastTelemetryToCloudAsync();
+                                if (_activeDossier != null)
                                 {
-                                    HandlePrintRequest(payloadStr);
+                                    await BroadcastDossierToCloudAsync(_activeDossier);
+                                }
+                            });
+                        }
+                        else
+                        {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("[Cloud MQTT Auth Error] Code: " + returnCode);
+                            Console.ResetColor();
+                        }
+                    }
+                    // PUBLISH (0x03)
+                    else if (packetType == 3)
+                    {
+                        if (offset + 2 <= packetEnd)
+                        {
+                            int topicLen = (buffer[offset] << 8) | buffer[offset + 1];
+                            offset += 2;
+                            if (offset + topicLen <= packetEnd)
+                            {
+                                string topic = Encoding.UTF8.GetString(buffer, offset, topicLen);
+                                offset += topicLen;
+
+                                int qos = (firstByte & 0x06) >> 1;
+                                if (qos > 0 && offset + 2 <= packetEnd)
+                                {
+                                    int packetId = (buffer[offset] << 8) | buffer[offset + 1];
+                                    offset += 2;
+                                    byte[] puback = new byte[] { 0x40, 0x02, (byte)(packetId >> 8), (byte)(packetId & 0xFF) };
+                                    Task.Run(() => SendMqttPacketRawAsync(puback));
+                                }
+
+                                int payloadLen = packetEnd - offset;
+                                if (payloadLen > 0)
+                                {
+                                    string payloadStr = Encoding.UTF8.GetString(buffer, offset, payloadLen);
+                                    if (topic.Contains("/print/request"))
+                                    {
+                                        HandlePrintRequest(payloadStr);
+                                    }
                                 }
                             }
                         }
                     }
+                    // SUBACK (0x09)
+                    else if (packetType == 9)
+                    {
+                        Console.ForegroundColor = ConsoleColor.DarkGreen;
+                        Console.WriteLine("[Cloud MQTT] Subscribe confirmed by Broker (SUBACK OK)!");
+                        Console.ResetColor();
+                    }
+                    // PINGRESP (0x0D)
+                    else if (packetType == 13)
+                    {
+                        // Ping response OK
+                    }
+
+                    // Advance pointer to next packet in stream
+                    offset = packetEnd;
                 }
             }
             catch (Exception ex)
             {
                 Console.WriteLine("[MQTT Process Error] " + ex.Message);
             }
+        }
+
+        private static void InitPrintedHistory()
+        {
+            try
+            {
+                _historyFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "printed_history.txt");
+                if (File.Exists(_historyFile))
+                {
+                    string[] lines = File.ReadAllLines(_historyFile);
+                    foreach (string line in lines)
+                    {
+                        string trimmed = line.Trim();
+                        if (!string.IsNullOrEmpty(trimmed) && !trimmed.StartsWith("#"))
+                        {
+                            string[] parts = trimmed.Split('|');
+                            if (parts.Length > 0 && !string.IsNullOrEmpty(parts[0]))
+                            {
+                                _printedDossiers.Add(parts[0].Trim());
+                            }
+                        }
+                    }
+                    Console.WriteLine(string.Format("[Anti-Spam Idempotency] Da nap {0} ho so da in tu lich su de chong in trung lap.", _printedDossiers.Count));
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[History Warning] " + ex.Message);
+            }
+        }
+
+        private static void RecordPrintedDossier(string dossierCode, string citizenName, string reqId)
+        {
+            try
+            {
+                lock (_historyLock)
+                {
+                    _printedDossiers.Add(dossierCode);
+                    string record = string.Format("{0}|{1}|{2}|{3}\r\n", dossierCode, citizenName, reqId, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    File.AppendAllText(_historyFile, record, Encoding.UTF8);
+                }
+            }
+            catch { }
+        }
+
+        private static void SendPrintResponse(string reqId, string status, string message)
+        {
+            try
+            {
+                var respObj = new Dictionary<string, object>
+                {
+                    { "req_id", reqId },
+                    { "kiosk_id", _config.kiosk_id },
+                    { "status", status },
+                    { "message", message },
+                    { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                };
+                string json = _json.Serialize(respObj);
+                SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", json, false);
+                SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/print/response", json, false);
+            }
+            catch { }
         }
 
         private static void HandlePrintRequest(string payloadStr)
@@ -1156,7 +1280,8 @@ namespace AutoTicket.NativeAgent
                     {
                         if (_ringBuffer[i] == req.req_id)
                         {
-                            Console.WriteLine("[Anti-Replay] Bỏ qua lệnh in trùng lặp: " + req.req_id);
+                            Console.WriteLine("[Anti-Replay] Bỏ qua lệnh in trùng lặp (ReqId đã xử lý): " + req.req_id);
+                            SendPrintResponse(req.req_id, "DUPLICATE_REJECTED", "Yêu cầu in này đã được xử lý trước đó.");
                             return;
                         }
                     }
@@ -1164,44 +1289,73 @@ namespace AutoTicket.NativeAgent
                     _ringIndex = (_ringIndex + 1) % _ringBuffer.Length;
                 }
 
-                // 2. Sliding window check: Relaxed to 24h to prevent kiosk/phone clock skew from dropping prints
-                long nowSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                if (req.client_timestamp > 0 && Math.Abs(nowSec - req.client_timestamp) > 86400)
+                // 2. Anti-Spam Zero-Trust Tier 1: Active Screen Physical Interlock
+                // Bắt buộc trạm Kiosk phải đang hiển thị hồ sơ này trên màn hình dịch vụ công
+                string targetCode = !string.IsNullOrEmpty(req.dossier_code) ? req.dossier_code.Trim() : "";
+
+                if (_activeDossier == null || string.IsNullOrEmpty(_activeDossier.dossier_code))
                 {
-                    Console.WriteLine("[Security Notice] Timestamp lệch quá 24h, tiếp tục xử lý.");
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine("[Security Block] Bị từ chối: Trạm Kiosk đang ở trạng thái chờ (Không có hồ sơ nào trên màn hình).");
+                    Console.ResetColor();
+                    SendPrintResponse(req.req_id, "REJECTED_KIOSK_IDLE", "Trạm Kiosk đang ở chế độ chờ. Vui lòng mở hồ sơ tại trạm trước khi in.");
+                    return;
                 }
 
-                // 3. Assemble ESC/POS ticket
+                if (!string.IsNullOrEmpty(targetCode) && !string.Equals(targetCode, _activeDossier.dossier_code, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine(string.Format("[Security Block] Bị từ chối: Mã hồ sơ '{0}' không khớp với hồ sơ đang mở trên màn hình '{1}'!", targetCode, _activeDossier.dossier_code));
+                    Console.ResetColor();
+                    SendPrintResponse(req.req_id, "REJECTED_SCREEN_MISMATCH", "Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk.");
+                    return;
+                }
+
+                // 3. Anti-Spam Zero-Trust Tier 2: Once-Per-Dossier Idempotency Lock
+                // Mỗi hồ sơ chỉ được in duy nhất 1 lần trong suốt vòng đời tiếp nhận
+                string finalDossierCode = _activeDossier.dossier_code;
+                lock (_historyLock)
+                {
+                    if (_printedDossiers.Contains(finalDossierCode))
+                    {
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine("[Security Block] Hồ sơ này đã in phiếu tiếp nhận trước đó: " + finalDossierCode);
+                        Console.ResetColor();
+                        SendPrintResponse(req.req_id, "ALREADY_PRINTED", "Hồ sơ này đã được in phiếu tiếp nhận trước đó. Vui lòng đến quầy giao dịch!");
+                        return;
+                    }
+                }
+
+                // 4. Assemble ESC/POS ticket
                 DossierInfo toPrint = new DossierInfo
                 {
-                    dossier_code = !string.IsNullOrEmpty(req.dossier_code) ? req.dossier_code : (_activeDossier != null ? _activeDossier.dossier_code : "G01.917.801-261103-890100"),
-                    citizen_name = !string.IsNullOrEmpty(req.citizen_name) ? req.citizen_name : (_activeDossier != null ? _activeDossier.citizen_name : "TRẦN CHÍ LINH"),
-                    cccd = !string.IsNullOrEmpty(req.cccd) ? req.cccd : (_activeDossier != null ? _activeDossier.cccd : "096088006082"),
-                    phone = !string.IsNullOrEmpty(req.phone) ? req.phone : (_activeDossier != null ? _activeDossier.phone : "0912070404"),
-                    agency = !string.IsNullOrEmpty(req.agency) ? req.agency : (_activeDossier != null ? _activeDossier.agency : _config.agency),
-                    procedure = _activeDossier != null ? _activeDossier.procedure : "Đăng ký tạm trú",
+                    dossier_code = finalDossierCode,
+                    citizen_name = !string.IsNullOrEmpty(_activeDossier.citizen_name) ? _activeDossier.citizen_name : req.citizen_name,
+                    cccd = !string.IsNullOrEmpty(_activeDossier.cccd) ? _activeDossier.cccd : req.cccd,
+                    phone = !string.IsNullOrEmpty(_activeDossier.phone) ? _activeDossier.phone : req.phone,
+                    agency = !string.IsNullOrEmpty(_activeDossier.agency) ? _activeDossier.agency : _config.agency,
+                    procedure = !string.IsNullOrEmpty(_activeDossier.procedure) ? _activeDossier.procedure : "Đăng ký tạm trú",
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 };
 
                 byte[] escPos = BuildEscPosTicket(toPrint);
 
-                // 4. Send to USB thermal printer
+                // 5. Send raw ESC/POS command to USB thermal printer
                 bool success = RawPrinter.SendBytesToPrinter(_config.printer_name, escPos);
 
                 if (success)
                 {
+                    // Ghi nhận hồ sơ đã in thành công vào cơ sở dữ liệu chống spam vĩnh viễn
+                    RecordPrintedDossier(finalDossierCode, toPrint.citizen_name, req.req_id);
+
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("==================================================================");
                     Console.WriteLine("  >>> IN THÀNH CÔNG! Máy in đã nhả phiếu tiếp nhận! <<<         ");
+                    Console.WriteLine("  Mã hồ sơ: " + finalDossierCode + " | Khóa một lần duy nhất: OK ");
                     Console.WriteLine("==================================================================\n");
                     Console.ResetColor();
 
-                    // Send response SUCCESS back to mobile
-                    string resp = string.Format("{{\"req_id\":\"{0}\",\"kiosk_id\":\"{1}\",\"status\":\"SUCCESS\",\"timestamp\":{2}}}",
-                        req.req_id, _config.kiosk_id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-
-                    SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", resp, false);
-                    SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/print/response", resp, false);
+                    SendPrintResponse(req.req_id, "SUCCESS", "In phiếu tiếp nhận thành công.");
                 }
                 else
                 {
@@ -1209,14 +1363,57 @@ namespace AutoTicket.NativeAgent
                     Console.WriteLine("[Printer Error] Không thể gửi lệnh in tới máy in: " + _config.printer_name);
                     Console.ResetColor();
 
-                    string errResp = string.Format("{{\"req_id\":\"{0}\",\"kiosk_id\":\"{1}\",\"status\":\"ERROR\",\"message\":\"Printer Error\",\"timestamp\":{2}}}",
-                        req.req_id, _config.kiosk_id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                    SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", errResp, false);
+                    SendPrintResponse(req.req_id, "ERROR", "Lỗi kết nối máy in phần cứng tại trạm.");
                 }
             }
             catch (Exception ex)
             {
                 Console.WriteLine("[HandlePrintRequest Error] " + ex.Message);
+            }
+        }
+
+        private static void ListenToConsoleKeys()
+        {
+            while (true)
+            {
+                try
+                {
+                    var keyInfo = Console.ReadKey(true);
+                    if (keyInfo.Key == ConsoleKey.P || keyInfo.Key == ConsoleKey.T)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Magenta;
+                        Console.WriteLine("\n[KEYBOARD TEST] Phím 'P'/'T' được bấm! Đang thực hiện in kiểm tra máy in tại chỗ...");
+                        Console.ResetColor();
+
+                        DossierInfo testInfo = _activeDossier ?? new DossierInfo
+                        {
+                            dossier_code = "G01.917.801-261103-890100",
+                            citizen_name = "TRẦN CHÍ LINH",
+                            cccd = "096088006082",
+                            phone = "0912070404",
+                            agency = _config.agency,
+                            procedure = "Kiểm tra phần cứng máy in",
+                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                        };
+
+                        byte[] esc = BuildEscPosTicket(testInfo);
+                        bool ok = RawPrinter.SendBytesToPrinter(_config.printer_name, esc);
+                        if (ok)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine("[KEYBOARD TEST] In thử phiếu thành công!\n");
+                            Console.ResetColor();
+                        }
+                        else
+                        {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine("[KEYBOARD TEST] In thử thất bại! Vui lòng kiểm tra cáp USB và nguồn máy in.\n");
+                            Console.ResetColor();
+                        }
+                    }
+                }
+                catch { }
+                Thread.Sleep(100);
             }
         }
 

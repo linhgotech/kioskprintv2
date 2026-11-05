@@ -216,7 +216,7 @@
   function onQrCodeDetected(decodedText) {
     console.log('[QR Detected]', decodedText);
 
-    // Strict validation: Must contain kid, ts, nonce, sig
+    // Validate system QR (supports static sticker decals & dynamic signed QR)
     const parsed = parseSystemQr(decodedText);
     if (!parsed) {
       triggerHaptic([80, 50, 80]);
@@ -229,29 +229,44 @@
     // Valid QR code detected!
     triggerHaptic([50, 60, 50]);
     stopCameraScanner();
-    openDossierSession(parsed.kid, parsed.ts, parsed.nonce, parsed.sig);
+    openDossierSession(parsed.kid, parsed.ts, parsed.nonce, parsed.sig, parsed.isSticker);
   }
 
   function parseSystemQr(text) {
     try {
-      // 1. Try URL parameters
-      if (text.includes('kid=') && text.includes('sig=')) {
+      if (!text) return null;
+      text = text.trim();
+
+      // 1. Try URL parameters: ?kid=CT-CATPCT-9A
+      if (text.includes('kid=')) {
         const queryStr = text.includes('?') ? text.substring(text.indexOf('?')) : '?' + text;
         const params = new URLSearchParams(queryStr);
         const kid = params.get('kid');
-        const ts = params.get('ts');
-        const nonce = params.get('nonce');
-        const sig = params.get('sig');
-        if (kid && ts && nonce && sig) {
-          return { kid, ts, nonce, sig };
+        const ts = params.get('ts') || '0';
+        const nonce = params.get('nonce') || '';
+        const sig = params.get('sig') || '';
+        const isSticker = params.get('type') === 'sticker' || ts === '0' || !sig;
+        if (kid) {
+          return { kid: kid.trim(), ts, nonce, sig, isSticker };
         }
       }
 
-      // 2. Try JSON payload
+      // 2. Direct station code (e.g., CT-CATPCT-9A or KIOSK-01)
+      if (/^[A-Z0-9]{2,8}-[A-Z0-9]{2,12}-[A-Z0-9]{2,8}$/i.test(text)) {
+        return { kid: text.toUpperCase(), ts: '0', nonce: '', sig: '', isSticker: true };
+      }
+
+      // 3. Try JSON payload
       if (text.startsWith('{') && text.endsWith('}')) {
         const obj = JSON.parse(text);
-        if (obj.kid && obj.ts && obj.nonce && obj.sig) {
-          return { kid: obj.kid, ts: String(obj.ts), nonce: obj.nonce, sig: obj.sig };
+        if (obj.kid) {
+          return {
+            kid: String(obj.kid).trim(),
+            ts: String(obj.ts || '0'),
+            nonce: obj.nonce || '',
+            sig: obj.sig || '',
+            isSticker: !obj.sig || obj.ts === '0' || obj.type === 'sticker'
+          };
         }
       }
     } catch (e) { /* ignore */ }
@@ -261,19 +276,22 @@
   // ========================================================
   // ACTIVE DOSSIER SESSION & 60S INACTIVITY AUTO-RETURN
   // ========================================================
-  function openDossierSession(kid, ts, nonce, sig) {
+  function openDossierSession(kid, ts, nonce, sig, isSticker = false) {
     state.kioskId = kid;
     state.ts = ts;
     state.nonce = nonce;
     state.sig = sig;
+    state.isSticker = isSticker || ts === '0' || !sig;
     state.currentDossier = null;
 
-    // Sliding Window Check
-    const nowSec = Math.floor(Date.now() / 1000);
-    const tokenSec = parseInt(ts, 10);
-    if (isNaN(tokenSec) || Math.abs(nowSec - tokenSec) > TIMEOUTS.QR_SLIDING_WINDOW_SEC) {
-      showError('Mã QR Hết Hạn Hiệu Lực', `Mã QR đã hết hạn (${TIMEOUTS.QR_SLIDING_WINDOW_SEC}s). Vui lòng quét lại mã QR tại Kiosk.`);
-      return;
+    // Sliding Window Check: ONLY applied to short-lived dynamic QR tokens, NEVER to static sticker decals!
+    if (!state.isSticker && ts && ts !== '0' && sig) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const tokenSec = parseInt(ts, 10);
+      if (!isNaN(tokenSec) && Math.abs(nowSec - tokenSec) > TIMEOUTS.QR_SLIDING_WINDOW_SEC) {
+        showError('Mã QR Hết Hạn Hiệu Lực', `Mã QR động đã hết hạn (${TIMEOUTS.QR_SLIDING_WINDOW_SEC}s). Vui lòng quét lại mã QR tại Kiosk.`);
+        return;
+      }
     }
 
     el.sessionKioskBadge.innerText = `Trạm: ${kid}`;
@@ -423,7 +441,7 @@
 
     state.isPrinting = true;
     state.printStartTime = Date.now();
-    state.currentReqId = crypto && crypto.randomUUID ? crypto.randomUUID() : 'req_' + Date.now();
+    state.currentReqId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'req_' + Date.now();
 
     el.btnPrintTicket.disabled = true;
     el.btnPrintLabel.innerText = 'ĐANG TRUYỀN LỆNH IN...';
@@ -440,13 +458,14 @@
       client_timestamp: Math.floor(Date.now() / 1000),
       source: 'MOBILE_WEB',
       auth: {
-        ts: state.ts,
-        nonce: state.nonce,
-        sig: state.sig
+        ts: state.ts || '0',
+        nonce: state.nonce || '',
+        sig: state.sig || '',
+        is_sticker: state.isSticker ? true : false
       }
     };
 
-    // Publish to primary topic
+    // 1. Primary Channel: Publish to MQTT Broker
     const msg = new Paho.MQTT.Message(JSON.stringify(printPayload));
     msg.destinationName = `kiosk/${state.kioskId}/print/request`;
     msg.qos = 1;
@@ -458,25 +477,35 @@
     fallbackMsg.qos = 1;
     try { state.mqttClient.send(fallbackMsg); } catch (e) { /* ignore */ }
 
-    // Fallback timeout if Kiosk does not respond in 8s
+    // 2. Secondary Channel: HTTP POST Failover to Cloud Server
+    try {
+      const apiBase = getApiBase();
+      fetch(`${apiBase}/api/print`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(printPayload)
+      }).catch(() => { /* silent failover */ });
+    } catch (e) { /* ignore */ }
+
+    // Fallback timeout if Kiosk does not respond in 10s
     setTimeout(() => {
       if (state.isPrinting) {
         state.isPrinting = false;
         el.btnPrintTicket.disabled = false;
         el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
-        alert('Máy in Kiosk chưa phản hồi. Vui lòng kiểm tra máy in tại quầy.');
+        alert('Máy in Kiosk chưa phản hồi. Vui lòng kiểm tra lại trạng thái máy in tại quầy.');
       }
-    }, 8000);
+    }, 10000);
   };
 
   function handlePrintResponse(response) {
     if (!state.isPrinting && response.req_id !== state.currentReqId) return;
 
     state.isPrinting = false;
-    stopSessionCountdown();
-    closeMqtt();
 
     if (response.status === 'SUCCESS') {
+      stopSessionCountdown();
+      closeMqtt();
       triggerHaptic([60, 80, 100]);
       el.succReqId.innerText = response.req_id;
       el.succLatency.innerText = `${response.latency_ms || (Date.now() - state.printStartTime)}ms`;
@@ -493,12 +522,27 @@
           window.goToHome();
         }
       }, 1000);
+    } else if (response.status === 'ALREADY_PRINTED') {
+      triggerHaptic([100, 100, 100]);
+      alert('Hồ sơ này đã được in phiếu tiếp nhận trước đó. Vui lòng đến quầy tiếp nhận để được phục vụ!');
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (XEM LẠI)';
+    } else if (response.status === 'REJECTED_KIOSK_IDLE') {
+      triggerHaptic([80, 50, 80]);
+      alert('Không thể in từ xa: Trạm Kiosk đang ở chế độ chờ. Vui lòng có mặt tại trạm và mở hồ sơ trên màn hình để in phiếu.');
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+    } else if (response.status === 'REJECTED_SCREEN_MISMATCH') {
+      triggerHaptic([80, 50, 80]);
+      alert('Không thể in từ xa: Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk. Cơ chế bảo vệ đã chặn lệnh in này.');
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
     } else if (response.status === 'DUPLICATE_REJECTED') {
-      alert('Yêu cầu in này đã được xử lý trước đó (Anti-Replay Protection).');
+      alert('Yêu cầu in này đang được xử lý hoặc đã được ghi nhận trước đó.');
       el.btnPrintTicket.disabled = false;
       el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
     } else {
-      alert(`In thất bại: ${response.error_msg || 'Lỗi phần cứng máy in'}`);
+      alert(`In thất bại: ${response.message || response.error_msg || 'Lỗi phần cứng máy in tại trạm'}`);
       el.btnPrintTicket.disabled = false;
       el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
     }
@@ -721,18 +765,13 @@
     if (!k) return;
 
     const baseDomain = el.adminBaseDomain.value.trim().replace(/\/+$/, '') || 'https://kioskp.lamthutuc.vn';
-    const ts = Math.floor(Date.now() / 1000).toString();
-    const nonce = Math.random().toString(16).substring(2, 14);
 
-    // Compute HMAC-SHA256 signature
-    const sig = CryptoJS.HmacSHA256(`${k.kiosk_id}${ts}${nonce}`, k.secret_key).toString(CryptoJS.enc.Hex);
-
-    // Generate strict signed system QR URL
-    const signedUrl = `${baseDomain}/?kid=${encodeURIComponent(k.kiosk_id)}&ts=${ts}&nonce=${nonce}&sig=${sig}`;
+    // Permanent Static Decal QR URL: Never expires, protected by Active Screen & Once-Per-Dossier Lock
+    const stickerUrl = `${baseDomain}/?kid=${encodeURIComponent(k.kiosk_id)}&type=sticker`;
 
     el.adminQrCanvas.innerHTML = '';
     new QRCode(el.adminQrCanvas, {
-      text: signedUrl,
+      text: stickerUrl,
       width: 170,
       height: 170,
       colorDark: '#000000',
@@ -926,16 +965,18 @@
     el.adminCfgEmqxUser.value = ADMIN_USER;
     el.adminCfgEmqxPass.value = ADMIN_PASS;
 
-    // Check URL parameters: e.g. kioskp.lamthutuc.vn/?kid=...&ts=...&nonce=...&sig=...
+    // Check URL parameters: e.g. kioskp.lamthutuc.vn/?kid=...
     const urlParams = new URLSearchParams(window.location.search);
     const kid = urlParams.get('kid');
-    const ts = urlParams.get('ts');
-    const nonce = urlParams.get('nonce');
-    const sig = urlParams.get('sig');
+    const ts = urlParams.get('ts') || '0';
+    const nonce = urlParams.get('nonce') || '';
+    const sig = urlParams.get('sig') || '';
+    const type = urlParams.get('type');
 
-    if (kid && ts && nonce && sig) {
-      console.log('[Init] Opened directly with signed QR URL parameters.');
-      openDossierSession(kid, ts, nonce, sig);
+    if (kid) {
+      console.log('[Init] Opened directly with Kiosk station:', kid);
+      const isSticker = type === 'sticker' || ts === '0' || !sig;
+      openDossierSession(kid, ts, nonce, sig, isSticker);
     } else {
       // Default to Home Screen with 3D Scan Button
       showView('home');
