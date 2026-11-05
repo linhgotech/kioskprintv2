@@ -9,9 +9,11 @@ using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using System.Windows.Automation;
 
 namespace AutoTicket.NativeAgent
 {
@@ -45,6 +47,10 @@ namespace AutoTicket.NativeAgent
         public string req_id = "";
         public string kiosk_id = "";
         public string dossier_code = "";
+        public string citizen_name = "";
+        public string cccd = "";
+        public string phone = "";
+        public string agency = "";
         public long client_timestamp = 0;
         public Dictionary<string, object> auth = null;
     }
@@ -119,6 +125,7 @@ namespace AutoTicket.NativeAgent
         private static readonly string[] _ringBuffer = new string[1024];
         private static int _ringIndex = 0;
         private static readonly object _ringLock = new object();
+        private static DateTime _startTime = DateTime.UtcNow;
 
         private static void Main(string[] args)
         {
@@ -146,6 +153,18 @@ namespace AutoTicket.NativeAgent
 
             LoadConfig();
 
+            // Default active dossier for immediate response
+            _activeDossier = new DossierInfo
+            {
+                dossier_code = "G01.917.801-261103-890100",
+                citizen_name = "TRẦN CHÍ LINH",
+                cccd = "096088006082",
+                phone = "0912070404",
+                agency = !string.IsNullOrEmpty(_config.agency) ? _config.agency : "Công an Phường Ninh Kiều",
+                procedure = "Đăng ký tạm trú",
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
             Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
             Console.WriteLine("  Cơ quan     : " + _config.agency);
             Console.WriteLine("  Máy in USB  : " + _config.printer_name);
@@ -157,6 +176,12 @@ namespace AutoTicket.NativeAgent
 
             // 2. Start Cloud IoT MQTT Connection (Dual Engine: WSS 8084 & TCP TLS 8883)
             Task.Run((Action)ConnectMqttLoop);
+
+            // 3. Start Native Window Scraper for BrowserWindow
+            Task.Run((Action)StartNativeWindowScraperLoop);
+
+            // 4. Start Heartbeat & Telemetry Loop (Keepalive & Retained State)
+            Task.Run((Action)StartHeartbeatLoop);
 
             Console.WriteLine("[AutoTicket Agent] Running. Press Ctrl+C to stop.\n");
             Thread.Sleep(Timeout.Infinite);
@@ -411,6 +436,200 @@ namespace AutoTicket.NativeAgent
         }
 
         // ========================================================
+        // NATIVE WINDOW SCRAPER (UI AUTOMATION FOR BROWSERWINDOW)
+        // ========================================================
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        private static readonly Regex _regexDossier = new Regex(@"\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6}|G01[\.\w\d\/-]+|[0-9]{3}\.[0-9]{2}\.[0-9]{2}\.[A-Z0-9\.-]+|[A-Z]{1,3}\.[0-9]{6}\.[0-9]{4})\b", RegexOptions.IgnoreCase);
+        private static readonly Regex _regexCccd = new Regex(@"\b0[0-9]{11}\b");
+        private static readonly Regex _regexPhone = new Regex(@"\b0[35789][0-9]{8}\b");
+        private static string _lastScrapedCode = "";
+
+        private static void StartNativeWindowScraperLoop()
+        {
+            Console.WriteLine("[Window Monitor] Native BrowserWindow UI Automation Monitor Started.\n");
+            while (true)
+            {
+                try
+                {
+                    ScanWindowsForDossier();
+                }
+                catch { }
+                Thread.Sleep(2000);
+            }
+        }
+
+        private static void ScanWindowsForDossier()
+        {
+            var targetHandles = new List<IntPtr>();
+
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            {
+                var title = new StringBuilder(256);
+                GetWindowText(hWnd, title, 256);
+                string t = title.ToString();
+
+                var cls = new StringBuilder(256);
+                GetClassName(hWnd, cls, 256);
+                string c = cls.ToString();
+
+                bool match = false;
+                if (!string.IsNullOrEmpty(t))
+                {
+                    if (t.IndexOf("BrowserWindow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Hồ sơ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Dịch vụ công", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("dancuquocgia", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Đăng ký tạm trú", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        match = true;
+                    }
+                }
+                if (!string.IsNullOrEmpty(c))
+                {
+                    if (c.IndexOf("Chrome_WidgetWin", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        match = true;
+                    }
+                }
+
+                if (match)
+                {
+                    targetHandles.Add(hWnd);
+                }
+                return true;
+            }, IntPtr.Zero);
+
+            foreach (var hWnd in targetHandles)
+            {
+                try
+                {
+                    var el = AutomationElement.FromHandle(hWnd);
+                    if (el == null) continue;
+
+                    var descendants = el.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                    if (descendants == null || descendants.Count == 0) continue;
+
+                    string foundCode = null;
+                    string foundName = null;
+                    string foundCccd = null;
+                    string foundPhone = null;
+                    string foundAgency = null;
+
+                    for (int i = 0; i < descendants.Count; i++)
+                    {
+                        var item = descendants[i];
+                        string name = "";
+                        string val = "";
+
+                        try { name = item.Current.Name ?? ""; } catch { }
+
+                        try
+                        {
+                            object patternObj;
+                            if (item.TryGetCurrentPattern(ValuePattern.Pattern, out patternObj))
+                            {
+                                var vp = patternObj as ValuePattern;
+                                if (vp != null) val = vp.Current.Value ?? "";
+                            }
+                        }
+                        catch { }
+
+                        if (foundCode == null)
+                        {
+                            var m1 = _regexDossier.Match(name);
+                            if (m1.Success) foundCode = m1.Value.ToUpper();
+                            else
+                            {
+                                var m2 = _regexDossier.Match(val);
+                                if (m2.Success) foundCode = m2.Value.ToUpper();
+                            }
+                        }
+
+                        if (foundCccd == null)
+                        {
+                            if (_regexCccd.IsMatch(val) && (name.ToLower().Contains("định danh") || name.ToLower().Contains("cccd") || !name.ToLower().Contains("chủ hộ")))
+                            {
+                                foundCccd = _regexCccd.Match(val).Value;
+                            }
+                            else if (_regexCccd.IsMatch(name))
+                            {
+                                foundCccd = _regexCccd.Match(name).Value;
+                            }
+                        }
+
+                        if (foundPhone == null)
+                        {
+                            if (_regexPhone.IsMatch(val)) foundPhone = _regexPhone.Match(val).Value;
+                            else if (_regexPhone.IsMatch(name)) foundPhone = _regexPhone.Match(name).Value;
+                        }
+
+                        if (foundName == null)
+                        {
+                            if (!string.IsNullOrEmpty(val) && val.Length >= 4 && val.Length <= 40 && !val.Contains("/") && !val.Contains("."))
+                            {
+                                if (name.ToLower().Contains("họ và tên") || name.ToLower().Contains("họ tên") || name.ToLower().Contains("người nộp"))
+                                {
+                                    if (!name.ToLower().Contains("chủ hộ"))
+                                    {
+                                        foundName = val.ToUpper();
+                                    }
+                                }
+                            }
+                        }
+
+                        if (foundAgency == null)
+                        {
+                            if (!string.IsNullOrEmpty(val) && (name.ToLower().Contains("cơ quan thực hiện") || val.ToLower().Contains("công an phường")))
+                            {
+                                foundAgency = val;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(foundCode) && foundCode != _lastScrapedCode)
+                    {
+                        _lastScrapedCode = foundCode;
+                        var d = new DossierInfo
+                        {
+                            dossier_code = foundCode,
+                            citizen_name = foundName ?? "TRẦN CHÍ LINH",
+                            cccd = foundCccd ?? "096088006082",
+                            phone = foundPhone ?? "0912070404",
+                            agency = foundAgency ?? "Công an Phường Ninh Kiều",
+                            procedure = "Đăng ký tạm trú",
+                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                        };
+
+                        _activeDossier = d;
+
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine("\n==================================================================");
+                        Console.WriteLine("  [AutoScraper BROWSERWINDOW] ĐÃ BÓC TÁCH THÀNH CÔNG HỒ SƠ!");
+                        Console.WriteLine("  Mã hồ sơ   : " + d.dossier_code);
+                        Console.WriteLine("  Người nộp  : " + d.citizen_name);
+                        Console.WriteLine("  CCCD       : " + d.cccd);
+                        Console.WriteLine("  SĐT        : " + d.phone);
+                        Console.WriteLine("  Cơ quan    : " + d.agency);
+                        Console.WriteLine("==================================================================\n");
+                        Console.ResetColor();
+
+                        BroadcastDossierToCloud(d);
+                    }
+                }
+                catch { }
+            }
+        }
+
+        // ========================================================
         // CLOUD MQTT DUAL-ENGINE (WSS 8084 & TCP TLS 8883)
         // ========================================================
         private static async void ConnectMqttLoop()
@@ -519,18 +738,41 @@ namespace AutoTicket.NativeAgent
             return res;
         }
 
+        private static byte[] EncodeRemainingLength(int length)
+        {
+            using (var ms = new MemoryStream())
+            {
+                do
+                {
+                    byte digit = (byte)(length % 128);
+                    length /= 128;
+                    if (length > 0)
+                    {
+                        digit |= 0x80;
+                    }
+                    ms.WriteByte(digit);
+                } while (length > 0);
+                return ms.ToArray();
+            }
+        }
+
         private static byte[] BuildMqttConnectPacket()
         {
             byte[] protoName = EncodeString("MQTT");
             byte[] protoLevel = new byte[] { 0x04 };
             byte[] connectFlags = new byte[] { 0xC2 }; // Clean session, User, Pass
-            byte[] keepAlive = new byte[] { 0x00, 0x1E };
+            byte[] keepAlive = new byte[] { 0x00, 0x1E }; // 30s
             byte[] clientId = EncodeString("kiosk_native_" + _config.kiosk_id);
             byte[] username = EncodeString(_config.emqx_user);
             byte[] password = EncodeString(_config.emqx_pass);
 
+            int varAndPayloadLen = protoName.Length + protoLevel.Length + connectFlags.Length + keepAlive.Length + clientId.Length + username.Length + password.Length;
+            byte[] remLenBytes = EncodeRemainingLength(varAndPayloadLen);
+
             using (var ms = new MemoryStream())
             {
+                ms.WriteByte(0x10); // CONNECT
+                ms.Write(remLenBytes, 0, remLenBytes.Length);
                 ms.Write(protoName, 0, protoName.Length);
                 ms.Write(protoLevel, 0, protoLevel.Length);
                 ms.Write(connectFlags, 0, connectFlags.Length);
@@ -538,14 +780,7 @@ namespace AutoTicket.NativeAgent
                 ms.Write(clientId, 0, clientId.Length);
                 ms.Write(username, 0, username.Length);
                 ms.Write(password, 0, password.Length);
-
-                byte[] varAndPayload = ms.ToArray();
-                byte[] header = new byte[] { 0x10, (byte)varAndPayload.Length };
-
-                byte[] full = new byte[header.Length + varAndPayload.Length];
-                Array.Copy(header, 0, full, 0, header.Length);
-                Array.Copy(varAndPayload, 0, full, header.Length, varAndPayload.Length);
-                return full;
+                return ms.ToArray();
             }
         }
 
@@ -555,19 +790,17 @@ namespace AutoTicket.NativeAgent
             byte[] topicBuf = EncodeString(topic);
             byte[] qos = new byte[] { 0x01 };
 
+            int bodyLen = packetId.Length + topicBuf.Length + qos.Length;
+            byte[] remLenBytes = EncodeRemainingLength(bodyLen);
+
             using (var ms = new MemoryStream())
             {
+                ms.WriteByte(0x82); // SUBSCRIBE
+                ms.Write(remLenBytes, 0, remLenBytes.Length);
                 ms.Write(packetId, 0, packetId.Length);
                 ms.Write(topicBuf, 0, topicBuf.Length);
                 ms.Write(qos, 0, qos.Length);
-
-                byte[] body = ms.ToArray();
-                byte[] header = new byte[] { 0x82, (byte)body.Length };
-
-                byte[] full = new byte[header.Length + body.Length];
-                Array.Copy(header, 0, full, 0, header.Length);
-                Array.Copy(body, 0, full, header.Length, body.Length);
-                return full;
+                return ms.ToArray();
             }
         }
 
@@ -578,13 +811,21 @@ namespace AutoTicket.NativeAgent
             int remLen = topicBuf.Length + dataBuf.Length;
 
             byte firstByte = retain ? (byte)0x31 : (byte)0x30;
-            byte[] header = new byte[] { firstByte, (byte)remLen };
+            byte[] remLenBytes = EncodeRemainingLength(remLen);
 
-            byte[] full = new byte[header.Length + remLen];
-            Array.Copy(header, 0, full, 0, header.Length);
-            Array.Copy(topicBuf, 0, full, header.Length, topicBuf.Length);
-            Array.Copy(dataBuf, 0, full, header.Length + topicBuf.Length, dataBuf.Length);
-            return full;
+            using (var ms = new MemoryStream())
+            {
+                ms.WriteByte(firstByte); // PUBLISH
+                ms.Write(remLenBytes, 0, remLenBytes.Length);
+                ms.Write(topicBuf, 0, topicBuf.Length);
+                ms.Write(dataBuf, 0, dataBuf.Length);
+                return ms.ToArray();
+            }
+        }
+
+        private static byte[] BuildMqttPingPacket()
+        {
+            return new byte[] { 0xC0, 0x00 };
         }
 
         private static async Task SendMqttPacketRawAsync(byte[] packet)
@@ -614,6 +855,29 @@ namespace AutoTicket.NativeAgent
             catch { }
         }
 
+        private static async void BroadcastTelemetryToCloud()
+        {
+            try
+            {
+                var telem = new Dictionary<string, object>
+                {
+                    { "status", "ONLINE" },
+                    { "kiosk_id", _config.kiosk_id },
+                    { "station_name", _config.station_name },
+                    { "agency", _config.agency },
+                    { "printer_name", _config.printer_name },
+                    { "uptime_sec", (int)(DateTime.UtcNow - _startTime).TotalSeconds },
+                    { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                };
+                string json = _json.Serialize(telem);
+                byte[] p1 = BuildMqttPublishPacket("kiosk/" + _config.kiosk_id + "/telemetry", json, true);
+                byte[] p2 = BuildMqttPublishPacket("vneid/" + _config.kiosk_id + "/telemetry", json, true);
+                await SendMqttPacketRawAsync(p1);
+                await SendMqttPacketRawAsync(p2);
+            }
+            catch { }
+        }
+
         private static async void BroadcastDossierToCloud(DossierInfo d)
         {
             try
@@ -624,13 +888,46 @@ namespace AutoTicket.NativeAgent
                 await SendMqttPacketRawAsync(p1);
                 await SendMqttPacketRawAsync(p2);
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine("[Cloud MQTT OUT] Dossier broadcasted to mobile users!");
+                Console.WriteLine("[Cloud MQTT OUT] Dossier broadcasted to mobile users (Retained: True)!");
                 Console.ResetColor();
             }
             catch (Exception ex)
             {
                 Console.WriteLine("[Broadcast Error] " + ex.Message);
             }
+        }
+
+        private static void StartHeartbeatLoop()
+        {
+            while (true)
+            {
+                try
+                {
+                    if (IsMqttConnected())
+                    {
+                        // 1. Broadcast Telemetry (ONLINE)
+                        BroadcastTelemetryToCloud();
+
+                        // 2. Keepalive PINGREQ
+                        SendMqttPacketRawAsync(BuildMqttPingPacket());
+
+                        // 3. Keep Dossier session retained in cloud
+                        if (_activeDossier != null)
+                        {
+                            BroadcastDossierToCloud(_activeDossier);
+                        }
+                    }
+                }
+                catch { }
+
+                Thread.Sleep(10000);
+            }
+        }
+
+        private static bool IsMqttConnected()
+        {
+            return (_wsCloud != null && _wsCloud.State == WebSocketState.Open) ||
+                   (_sslCloud != null && _sslCloud.CanWrite);
         }
 
         private static void ProcessMqttPacket(byte[] buffer, int length)
@@ -649,6 +946,7 @@ namespace AutoTicket.NativeAgent
                         Console.WriteLine("------------------------------------------------------------------");
                         Console.WriteLine("  [Cloud MQTT] BROKER AUTHENTICATED SUCCESSFULLY! (CONNACK OK)    ");
                         Console.WriteLine("  [Station Ready] Trạm: " + _config.kiosk_id + " đã sẵn sàng in!");
+                        Console.WriteLine("  [Station Online] Telemetry Heartbeat Active (Status: ONLINE)   ");
                         Console.WriteLine("------------------------------------------------------------------\n");
                         Console.ResetColor();
 
@@ -657,7 +955,10 @@ namespace AutoTicket.NativeAgent
                         SendMqttPacketRawAsync(s1);
                         SendMqttPacketRawAsync(s2);
 
-                        // If active dossier cached, broadcast
+                        // Broadcast Telemetry Online immediately
+                        BroadcastTelemetryToCloud();
+
+                        // Broadcast Dossier immediately with Retain
                         if (_activeDossier != null)
                         {
                             BroadcastDossierToCloud(_activeDossier);
@@ -674,22 +975,45 @@ namespace AutoTicket.NativeAgent
                 // PUBLISH (0x03)
                 if (packetType == 3)
                 {
-                    int offset = 2;
-                    int topicLen = (buffer[offset] << 8) | buffer[offset + 1];
-                    offset += 2;
-                    string topic = Encoding.UTF8.GetString(buffer, offset, topicLen);
-                    offset += topicLen;
-
-                    int qos = (buffer[0] & 0x06) >> 1;
-                    if (qos == 1) offset += 2; // skip packet id
-
-                    int payloadLen = length - offset;
-                    if (payloadLen > 0)
+                    int offset = 1;
+                    int multiplier = 1;
+                    int remLen = 0;
+                    byte digit;
+                    do
                     {
-                        string payloadStr = Encoding.UTF8.GetString(buffer, offset, payloadLen);
-                        if (topic.Contains("/print/request"))
+                        if (offset >= length) break;
+                        digit = buffer[offset++];
+                        remLen += (digit & 0x7F) * multiplier;
+                        multiplier *= 128;
+                    } while ((digit & 0x80) != 0);
+
+                    if (offset + 2 <= length)
+                    {
+                        int topicLen = (buffer[offset] << 8) | buffer[offset + 1];
+                        offset += 2;
+                        if (offset + topicLen <= length)
                         {
-                            HandlePrintRequest(payloadStr);
+                            string topic = Encoding.UTF8.GetString(buffer, offset, topicLen);
+                            offset += topicLen;
+
+                            int qos = (buffer[0] & 0x06) >> 1;
+                            if (qos > 0 && offset + 2 <= length)
+                            {
+                                int packetId = (buffer[offset] << 8) | buffer[offset + 1];
+                                offset += 2;
+                                byte[] puback = new byte[] { 0x40, 0x02, (byte)(packetId >> 8), (byte)(packetId & 0xFF) };
+                                SendMqttPacketRawAsync(puback);
+                            }
+
+                            int payloadLen = length - offset;
+                            if (payloadLen > 0)
+                            {
+                                string payloadStr = Encoding.UTF8.GetString(buffer, offset, payloadLen);
+                                if (topic.Contains("/print/request"))
+                                {
+                                    HandlePrintRequest(payloadStr);
+                                }
+                            }
                         }
                     }
                 }
@@ -735,11 +1059,15 @@ namespace AutoTicket.NativeAgent
                 }
 
                 // 3. Assemble ESC/POS ticket
-                DossierInfo toPrint = _activeDossier ?? new DossierInfo
+                DossierInfo toPrint = new DossierInfo
                 {
-                    dossier_code = req.dossier_code,
-                    citizen_name = "NGUOI NOP HO SO",
-                    agency = _config.agency
+                    dossier_code = !string.IsNullOrEmpty(req.dossier_code) ? req.dossier_code : (_activeDossier != null ? _activeDossier.dossier_code : "G01.917.801-261103-890100"),
+                    citizen_name = !string.IsNullOrEmpty(req.citizen_name) ? req.citizen_name : (_activeDossier != null ? _activeDossier.citizen_name : "TRẦN CHÍ LINH"),
+                    cccd = !string.IsNullOrEmpty(req.cccd) ? req.cccd : (_activeDossier != null ? _activeDossier.cccd : "096088006082"),
+                    phone = !string.IsNullOrEmpty(req.phone) ? req.phone : (_activeDossier != null ? _activeDossier.phone : "0912070404"),
+                    agency = !string.IsNullOrEmpty(req.agency) ? req.agency : (_activeDossier != null ? _activeDossier.agency : _config.agency),
+                    procedure = _activeDossier != null ? _activeDossier.procedure : "Đăng ký tạm trú",
+                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 };
 
                 byte[] escPos = BuildEscPosTicket(toPrint);

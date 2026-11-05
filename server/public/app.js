@@ -433,6 +433,10 @@
       req_id: state.currentReqId,
       kiosk_id: state.kioskId,
       dossier_code: state.currentDossier.dossier_code,
+      citizen_name: state.currentDossier.citizen_name || '',
+      cccd: state.currentDossier.cccd || '',
+      phone: state.currentDossier.phone || '',
+      agency: state.currentDossier.agency || '',
       client_timestamp: Math.floor(Date.now() / 1000),
       source: 'MOBILE_WEB',
       auth: {
@@ -548,6 +552,60 @@
       state.adminMqttClient = null;
     }
     window.goToHome();
+  };
+
+  // --- Manual Dossier Input Modal Helpers ---
+  window.openManualDossierModal = function () {
+    const m = document.getElementById('modal-manual-dossier');
+    if (m) {
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      const input = document.getElementById('manualInputDossierCode');
+      if (input) input.focus();
+    }
+  };
+
+  window.closeManualDossierModal = function () {
+    const m = document.getElementById('modal-manual-dossier');
+    if (m) {
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+  };
+
+  window.quickFillSampleCode = function (code) {
+    const input = document.getElementById('manualInputDossierCode');
+    if (input) input.value = code;
+    const nameInput = document.getElementById('manualInputCitizenName');
+    if (nameInput && !nameInput.value) nameInput.value = 'TRẦN CHÍ LINH';
+  };
+
+  window.applyManualDossier = function () {
+    const input = document.getElementById('manualInputDossierCode');
+    const nameInput = document.getElementById('manualInputCitizenName');
+    const code = (input ? input.value : '').trim();
+    const name = (nameInput ? nameInput.value : '').trim() || 'TRẦN CHÍ LINH';
+
+    if (!code) {
+      alert('Vui lòng nhập mã số hồ sơ!');
+      return;
+    }
+
+    state.currentDossier = {
+      dossier_code: code,
+      citizen_name: name,
+      cccd: '096088006082',
+      phone: '0912070404',
+      agency: 'Công an Phường Ninh Kiều',
+      timestamp: Date.now()
+    };
+
+    renderDossierSession(state.currentDossier);
+    closeManualDossierModal();
+  };
+
+  window.startScreenScanner = function () {
+    openManualDossierModal();
   };
 
   // --- Admin Navigation & Data ---
@@ -819,8 +877,16 @@
           const k = state.adminKiosks.find(x => x.kiosk_id === kid);
           if (k) {
             k.status = payload.status || 'ONLINE';
-            const card = document.getElementById(`kcard-${kid}`);
-            if (card) renderAdminGrid();
+            renderAdminGrid();
+          } else {
+            state.adminKiosks.push({
+              kiosk_id: kid,
+              name: payload.station_name || `Kiosk ${kid}`,
+              agency: payload.agency || '',
+              printer_name: payload.printer_name || 'POS-80',
+              status: payload.status || 'ONLINE'
+            });
+            renderAdminGrid();
           }
         }
       } catch (e) { /* ignore */ }

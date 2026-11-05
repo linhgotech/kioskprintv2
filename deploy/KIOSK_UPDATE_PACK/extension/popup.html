@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      width: 330px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 700;
+    }
+    .online { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #059669; }
+    .offline { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #dc2626; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .dossier-code {
+      font-size: 15px;
+      font-weight: 800;
+      color: #38bdf8;
+      font-family: monospace;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+    .field {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px dashed #334155;
+    }
+    .label { color: #94a3b8; }
+    .val { font-weight: 600; color: #f1f5f9; }
+    .btn-sync {
+      margin-top: 10px;
+      width: 100%;
+      background: #059669;
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+    .btn-sync:hover { background: #047857; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <strong style="font-size: 13px; color: #f8fafc;">AutoTicket Scraper v2</strong>
+    <span id="agentStatus" class="badge offline">Agent: Đang kiểm tra</span>
+  </div>
+
+  <div class="card">
+    <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase;">MÃ SỐ HỒ SƠ PHÁT HIỆN:</div>
+    <div class="dossier-code" id="popDossierCode">Chưa phát hiện hồ sơ</div>
+    <div class="field">
+      <span class="label">Người nộp:</span>
+      <span class="val" id="popName">--</span>
+    </div>
+    <div class="field">
+      <span class="label">CCCD:</span>
+      <span class="val" id="popCccd">--</span>
+    </div>
+    <div class="field">
+      <span class="label">SĐT:</span>
+      <span class="val" id="popPhone">--</span>
+    </div>
+    <div class="field">
+      <span class="label">Cơ quan:</span>
+      <span class="val" id="popAgency">--</span>
+    </div>
+    <div class="field">
+      <span class="label">Cập nhật lúc:</span>
+      <span class="val" id="popTime">--</span>
+    </div>
+  </div>
+
+  <button id="btnManualSync" class="btn-sync">
+    <span>📲</span> <span>ĐỒNG BỘ THỦ CÔNG LÊN CLOUD</span>
+  </button>
+
+  <script src="popup.js"></script>
+</body>
+</html>
