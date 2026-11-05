@@ -444,10 +444,41 @@
   // ========================================================
   // 4. CONTINUOUS MONITORING & MUTATION OBSERVER
   // ========================================================
+  let consecutiveMisses = 0;
+
+  // Lớp 3: Auto-Purge on Exit (Khi công dân rời trang hoặc đóng trang)
+  function notifySessionPurge() {
+    try {
+      if (lastDispatchedCode) {
+        lastDispatchedCode = '';
+        lastDispatchedHash = '';
+        const purgePayload = { action: 'CLEAR_SESSION', status: 'SESSION_CLOSED', dossier_code: '' };
+        if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage({ type: 'CLEAR_SESSION', payload: purgePayload });
+        }
+        fetch('http://127.0.0.1:8765/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(purgePayload),
+          keepalive: true
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  window.addEventListener('beforeunload', notifySessionPurge);
+  window.addEventListener('popstate', notifySessionPurge);
+
   function runScrapeCycle() {
     const dossier = extractDossierFromPage();
     if (dossier && dossier.dossier_code) {
+      consecutiveMisses = 0;
       dispatchDossier(dossier, false);
+    } else {
+      consecutiveMisses++;
+      if (consecutiveMisses >= 2 && lastDispatchedCode) {
+        notifySessionPurge();
+      }
     }
   }
 

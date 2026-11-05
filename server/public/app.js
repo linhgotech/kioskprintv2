@@ -40,6 +40,8 @@
     ts: null,
     nonce: null,
     sig: null,
+    isSticker: false,
+    sessionToken: null,
     mqttClient: null,
     adminMqttClient: null,
     currentDossier: null,
@@ -393,9 +395,12 @@
       console.log(`[MQTT IN] ${topic}`, data);
 
       if (topic.includes('/session/current')) {
-        if (data && data.dossier_code) {
-          console.log('[MQTT IN] Dossier Session Synchronized:', data.dossier_code);
+        if (data && data.dossier_code && data.status !== 'SESSION_CLOSED') {
+          console.log('[MQTT IN] Active Ephemeral Session Synchronized:', data.dossier_code, 'Token:', data.session_token);
           renderDossierSession(data);
+        } else if (!data || !data.dossier_code || data.status === 'SESSION_CLOSED') {
+          console.log('[MQTT IN] Active session purged or closed by Kiosk screen exit.');
+          clearDossierSession();
         }
       }
 
@@ -407,8 +412,30 @@
     }
   }
 
+  function clearDossierSession() {
+    state.currentDossier = null;
+    state.sessionToken = null;
+    if (el.sessionDossierCode) el.sessionDossierCode.innerText = 'Phiên đã kết thúc';
+    if (el.sessionCitizenName) el.sessionCitizenName.innerText = 'Vui lòng thao tác trên màn hình Kiosk';
+    if (el.sessionCitizenCccd) el.sessionCitizenCccd.innerText = '---';
+    if (el.sessionCitizenPhone) el.sessionCitizenPhone.innerText = '---';
+    if (el.btnPrintTicket) {
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+    }
+    if (el.btnPrintLabel) el.btnPrintLabel.innerText = 'PHIÊN ĐÃ KẾT THÚC';
+    stopSessionCountdown();
+    setTimeout(() => {
+      if (state.currentView === 'dossier') {
+        window.goToHome();
+      }
+    }, 2500);
+  }
+
   function renderDossierSession(dossier) {
     state.currentDossier = dossier;
+    state.sessionToken = dossier.session_token || '';
+
     el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa xác định';
     el.sessionCitizenName.innerText = dossier.citizen_name || 'Người nộp hồ sơ';
 
@@ -423,9 +450,17 @@
     el.sessionAgencyText.innerText = dossier.agency || 'Bộ phận Tiếp nhận & Trả kết quả';
     el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
 
-    // Enable 3D Print CTA Button
-    el.btnPrintTicket.disabled = false;
-    el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
+    // Check if session has already been printed
+    if (dossier.is_printed) {
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (1 LẦN DUY NHẤT)';
+    } else {
+      // Enable 3D Print CTA Button
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
+      el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
+    }
 
     triggerHaptic([40, 60, 40]);
   }
@@ -455,6 +490,7 @@
       cccd: state.currentDossier.cccd || '',
       phone: state.currentDossier.phone || '',
       agency: state.currentDossier.agency || '',
+      session_token: state.sessionToken || (state.currentDossier ? state.currentDossier.session_token : '') || '',
       client_timestamp: Math.floor(Date.now() / 1000),
       source: 'MOBILE_WEB',
       auth: {
@@ -524,17 +560,28 @@
       }, 1000);
     } else if (response.status === 'ALREADY_PRINTED') {
       triggerHaptic([100, 100, 100]);
-      alert('Hồ sơ này đã được in phiếu tiếp nhận trước đó. Vui lòng đến quầy tiếp nhận để được phục vụ!');
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (XEM LẠI)';
+      alert('Hồ sơ này đã được in phiếu tiếp nhận trước đó. Mỗi phiên chỉ được in 1 lần duy nhất!');
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (HOÀN TẤT)';
     } else if (response.status === 'REJECTED_KIOSK_IDLE') {
       triggerHaptic([80, 50, 80]);
-      alert('Không thể in từ xa: Trạm Kiosk đang ở chế độ chờ. Vui lòng có mặt tại trạm và mở hồ sơ trên màn hình để in phiếu.');
+      alert('Không thể in từ xa: Trạm Kiosk hiện không mở hồ sơ nào trên màn hình.');
       el.btnPrintTicket.disabled = false;
       el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+    } else if (response.status === 'REJECTED_TOKEN_MISMATCH') {
+      triggerHaptic([80, 50, 80]);
+      alert('Không thể in: Mã phiên (Session ID) không khớp với hồ sơ đang mở tại quầy Kiosk.');
+      el.btnPrintTicket.disabled = false;
+      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+    } else if (response.status === 'REJECTED_TIMEOUT') {
+      triggerHaptic([80, 50, 80]);
+      alert('Phiên in đã hết hạn (> 60s). Vui lòng thao tác lại trên màn hình Kiosk.');
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintLabel.innerText = 'PHIÊN HẾT HẠN';
     } else if (response.status === 'REJECTED_SCREEN_MISMATCH') {
       triggerHaptic([80, 50, 80]);
-      alert('Không thể in từ xa: Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk. Cơ chế bảo vệ đã chặn lệnh in này.');
+      alert('Không thể in từ xa: Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk.');
       el.btnPrintTicket.disabled = false;
       el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
     } else if (response.status === 'DUPLICATE_REJECTED') {

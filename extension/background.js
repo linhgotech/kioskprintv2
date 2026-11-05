@@ -252,6 +252,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'CLEAR_SESSION') {
+    lastKnownDossier = null;
+    broadcastDossierToCloud({ status: 'SESSION_CLOSED', dossier_code: '' });
+    sendResponse({ status: 'PURGED' });
+    return true;
+  }
+
   if (message.type === 'CHECK_AGENT') {
     checkAgentHealth().then(online => {
       sendResponse({ online, cloud: isCloudConnected, lastDossier: lastKnownDossier });

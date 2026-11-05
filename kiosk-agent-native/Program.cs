@@ -40,6 +40,11 @@ namespace AutoTicket.NativeAgent
         public string agency = "";
         public string procedure = "";
         public long timestamp = 0;
+        public string session_token = "";
+        public long created_at = 0;
+        public int expires_in = 60;
+        public bool is_printed = false;
+        public string status = "ACTIVE";
     }
 
     public class PrintRequest
@@ -51,8 +56,126 @@ namespace AutoTicket.NativeAgent
         public string cccd = "";
         public string phone = "";
         public string agency = "";
+        public string session_token = "";
         public long client_timestamp = 0;
         public Dictionary<string, object> auth = null;
+    }
+
+    public class PrintSecurityGuard
+    {
+        private string _activeSessionToken = "";
+        private string _currentProfileCode = "";
+        private long _sessionCreatedAt = 0;
+        private bool _isPrinted = false;
+        private readonly HashSet<string> _consumedRequestIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly object _lock = new object();
+
+        // Được gọi khi Extension hoặc Scraper bóc tách được hồ sơ mới trên màn hình Kiosk
+        public void UpdateActiveSession(string profileCode, string token)
+        {
+            lock (_lock)
+            {
+                _currentProfileCode = profileCode ?? "";
+                _activeSessionToken = token ?? "";
+                _sessionCreatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                _isPrinted = false; // Mở khóa cho 1 lượt in duy nhất
+            }
+        }
+
+        // Được gọi khi người dân rời khỏi trang chi tiết hồ sơ trên Kiosk hoặc hủy phiên
+        public void ClearSession()
+        {
+            lock (_lock)
+            {
+                _activeSessionToken = "";
+                _currentProfileCode = "";
+                _isPrinted = true;
+            }
+        }
+
+        public string GetActiveSessionToken()
+        {
+            lock (_lock) { return _activeSessionToken; }
+        }
+
+        public string GetCurrentProfileCode()
+        {
+            lock (_lock) { return _currentProfileCode; }
+        }
+
+        public bool IsSessionActive()
+        {
+            lock (_lock)
+            {
+                if (string.IsNullOrEmpty(_activeSessionToken) || string.IsNullOrEmpty(_currentProfileCode)) return false;
+                long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (now - _sessionCreatedAt > 60) return false;
+                return !_isPrinted;
+            }
+        }
+
+        // Bộ thẩm định an ninh 3 lớp trước khi cho phép in
+        public bool ValidatePrintRequest(string reqId, string incomingToken, string incomingProfileCode, out string rejectReason, out string statusCode)
+        {
+            lock (_lock)
+            {
+                long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                // Lớp 1: Khóa theo trạng thái hiển thị thực tế (Presence Screen Lock)
+                if (string.IsNullOrEmpty(_activeSessionToken) || string.IsNullOrEmpty(_currentProfileCode))
+                {
+                    statusCode = "REJECTED_KIOSK_IDLE";
+                    rejectReason = "Trạm Kiosk hiện không mở hồ sơ nào trên màn hình.";
+                    return false;
+                }
+
+                // Chống in lặp gói tin / Replay Attack bằng Request ID
+                if (!string.IsNullOrEmpty(reqId) && _consumedRequestIds.Contains(reqId))
+                {
+                    statusCode = "DUPLICATE_REJECTED";
+                    rejectReason = "Lệnh in bị trùng lặp (Duplicate Request ID).";
+                    return false;
+                }
+
+                // Lớp 2: Kiểm tra tính hợp lệ của Session Token và Profile Code
+                if (!string.IsNullOrEmpty(incomingToken) && !string.Equals(incomingToken, _activeSessionToken, StringComparison.OrdinalIgnoreCase))
+                {
+                    statusCode = "REJECTED_TOKEN_MISMATCH";
+                    rejectReason = "Mã Session ID không khớp với phiên đang hiển thị trên màn hình Kiosk.";
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(incomingProfileCode) && !string.Equals(incomingProfileCode, _currentProfileCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    statusCode = "REJECTED_SCREEN_MISMATCH";
+                    rejectReason = "Mã hồ sơ không khớp với hồ sơ đang mở tại quầy Kiosk.";
+                    return false;
+                }
+
+                // Kiểm tra thời gian sống của phiên (Timeout 60s)
+                if (now - _sessionCreatedAt > 60)
+                {
+                    statusCode = "REJECTED_TIMEOUT";
+                    rejectReason = "Phiên in đã quá hạn (Timeout > 60s). Vui lòng thao tác lại tại trạm Kiosk.";
+                    return false;
+                }
+
+                // Lớp 2 (Tiếp theo): Kiểm tra quy tắc DÙNG 1 LẦN DUY NHẤT (Single-Use Lock)
+                if (_isPrinted)
+                {
+                    statusCode = "ALREADY_PRINTED";
+                    rejectReason = "Hồ sơ trong phiên này đã được in rồi. Không thể in lại.";
+                    return false;
+                }
+
+                // HỢP LỆ TOÀN DIỆN: Khóa ngay lập tức để không cho in lần 2
+                _isPrinted = true;
+                if (!string.IsNullOrEmpty(reqId)) _consumedRequestIds.Add(reqId);
+                rejectReason = "";
+                statusCode = "SUCCESS";
+                return true;
+            }
+        }
     }
 
     public class RawPrinter
@@ -220,6 +343,39 @@ namespace AutoTicket.NativeAgent
         private static readonly HashSet<string> _printedDossiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly object _historyLock = new object();
         private static string _historyFile = "";
+        private static readonly PrintSecurityGuard _securityGuard = new PrintSecurityGuard();
+        private static int _noDossierCount = 0;
+
+        private static void PurgeActiveSession(string reason)
+        {
+            try
+            {
+                _securityGuard.ClearSession();
+                _lastScrapedCode = "";
+                _activeDossier = null;
+
+                var emptySession = new Dictionary<string, object>
+                {
+                    { "status", "SESSION_CLOSED" },
+                    { "dossier_code", "" },
+                    { "session_token", "" },
+                    { "message", "Phiên giao dịch đã kết thúc" },
+                    { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                };
+                string emptyJson = _json.Serialize(emptySession);
+
+                Task.Run(async () =>
+                {
+                    await SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/session/current", emptyJson, true);
+                    await SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/session/current", emptyJson, true);
+                });
+
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("[Lớp 3: Auto-Purge on Exit] Đã hủy phiên & xóa sạch trên Cloud: " + reason);
+                Console.ResetColor();
+            }
+            catch { }
+        }
 
         private static void Main(string[] args)
         {
@@ -242,13 +398,15 @@ namespace AutoTicket.NativeAgent
             Console.WriteLine("   AutoTicket Enterprise v2 - Standalone Native Windows Agent    ");
             Console.WriteLine("   Zero Dependencies: No Node.js / No .NET SDK / Native winspool  ");
             Console.WriteLine("   Security Protocol : TLS 1.2 / TLS 1.3 Enabled                 ");
+            Console.WriteLine("   Security Algorithm: Active Ephemeral Session & Single-Use Lock ");
             Console.WriteLine("==================================================================");
             Console.ResetColor();
 
             LoadConfig();
             InitPrintedHistory();
 
-            // Default active dossier for immediate response
+            // Default active dossier for initial test with dynamic session token
+            string initToken = Guid.NewGuid().ToString();
             _activeDossier = new DossierInfo
             {
                 dossier_code = "G01.917.801-261103-890100",
@@ -257,8 +415,14 @@ namespace AutoTicket.NativeAgent
                 phone = "0912070404",
                 agency = !string.IsNullOrEmpty(_config.agency) ? _config.agency : "Công an Phường Ninh Kiều",
                 procedure = "Đăng ký tạm trú",
-                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                session_token = initToken,
+                created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                expires_in = 60,
+                is_printed = false,
+                status = "ACTIVE"
             };
+            _securityGuard.UpdateActiveSession(_activeDossier.dossier_code, initToken);
 
             Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
             Console.WriteLine("  Cơ quan     : " + _config.agency);
@@ -615,6 +779,8 @@ namespace AutoTicket.NativeAgent
                 return true;
             }, IntPtr.Zero);
 
+            bool foundAnyDossier = false;
+
             foreach (var hWnd in targetHandles)
             {
                 try
@@ -702,37 +868,69 @@ namespace AutoTicket.NativeAgent
                         }
                     }
 
-                    if (!string.IsNullOrEmpty(foundCode) && foundCode != _lastScrapedCode)
+                    if (!string.IsNullOrEmpty(foundCode))
                     {
-                        _lastScrapedCode = foundCode;
-                        var d = new DossierInfo
+                        foundAnyDossier = true;
+                        if (foundCode != _lastScrapedCode || _activeDossier == null || !_securityGuard.IsSessionActive())
                         {
-                            dossier_code = foundCode,
-                            citizen_name = foundName ?? "TRẦN CHÍ LINH",
-                            cccd = foundCccd ?? "096088006082",
-                            phone = foundPhone ?? "0912070404",
-                            agency = foundAgency ?? "Công an Phường Ninh Kiều",
-                            procedure = "Đăng ký tạm trú",
-                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-                        };
+                            _lastScrapedCode = foundCode;
+                            string newToken = Guid.NewGuid().ToString();
 
-                        _activeDossier = d;
+                            var d = new DossierInfo
+                            {
+                                dossier_code = foundCode,
+                                citizen_name = foundName ?? "TRẦN CHÍ LINH",
+                                cccd = foundCccd ?? "096088006082",
+                                phone = foundPhone ?? "0912070404",
+                                agency = foundAgency ?? "Công an Phường Ninh Kiều",
+                                procedure = "Đăng ký tạm trú",
+                                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                                session_token = newToken,
+                                created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                                expires_in = 60,
+                                is_printed = false,
+                                status = "ACTIVE"
+                            };
 
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine("\n==================================================================");
-                        Console.WriteLine("  [AutoScraper BROWSERWINDOW] ĐÃ BÓC TÁCH THÀNH CÔNG HỒ SƠ!");
-                        Console.WriteLine("  Mã hồ sơ   : " + d.dossier_code);
-                        Console.WriteLine("  Người nộp  : " + d.citizen_name);
-                        Console.WriteLine("  CCCD       : " + d.cccd);
-                        Console.WriteLine("  SĐT        : " + d.phone);
-                        Console.WriteLine("  Cơ quan    : " + d.agency);
-                        Console.WriteLine("==================================================================\n");
-                        Console.ResetColor();
+                            _securityGuard.UpdateActiveSession(foundCode, newToken);
+                            _activeDossier = d;
 
-                        BroadcastDossierToCloud(d);
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine("\n==================================================================");
+                            Console.WriteLine("  [Lớp 1+2: ACTIVE EPHEMERAL SESSION] ĐÃ BÓC TÁCH HỒ SƠ MỚI!");
+                            Console.WriteLine("  Mã hồ sơ      : " + d.dossier_code);
+                            Console.WriteLine("  Người nộp     : " + d.citizen_name);
+                            Console.WriteLine("  CCCD          : " + d.cccd);
+                            Console.WriteLine("  SĐT           : " + d.phone);
+                            Console.WriteLine("  Cơ quan       : " + d.agency);
+                            Console.WriteLine("  Session Token : " + d.session_token);
+                            Console.WriteLine("  Expires In    : 60s (Single-Use Locked)");
+                            Console.WriteLine("==================================================================\n");
+                            Console.ResetColor();
+
+                            BroadcastDossierToCloud(d);
+                        }
                     }
                 }
                 catch { }
+            }
+
+            // Lớp 3: Tự động tiêu hủy phiên khi rời màn hình (Auto-Purge on Exit)
+            if (!foundAnyDossier)
+            {
+                if (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.dossier_code))
+                {
+                    _noDossierCount++;
+                    if (_noDossierCount >= 2)
+                    {
+                        PurgeActiveSession("Không phát hiện hồ sơ trên màn hình Kiosk (người dân đã rời trang)");
+                        _noDossierCount = 0;
+                    }
+                }
+            }
+            else
+            {
+                _noDossierCount = 0;
             }
         }
 
@@ -1267,95 +1465,80 @@ namespace AutoTicket.NativeAgent
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine("\n==================================================================");
                 Console.WriteLine("  [PRINT REQUEST IN] Nhận lệnh in từ điện thoại công dân!");
-                Console.WriteLine("  Req ID      : " + req.req_id);
-                Console.WriteLine("  Mã hồ sơ    : " + req.dossier_code);
-                Console.WriteLine("  Người nộp   : " + req.citizen_name);
+                Console.WriteLine("  Req ID        : " + req.req_id);
+                Console.WriteLine("  Mã hồ sơ      : " + req.dossier_code);
+                Console.WriteLine("  Người nộp     : " + req.citizen_name);
+                Console.WriteLine("  Session Token : " + (string.IsNullOrEmpty(req.session_token) ? "(None)" : req.session_token));
                 Console.WriteLine("==================================================================");
                 Console.ResetColor();
 
-                // 1. Anti-Replay Check (Ring Buffer)
-                lock (_ringLock)
-                {
-                    for (int i = 0; i < _ringBuffer.Length; i++)
-                    {
-                        if (_ringBuffer[i] == req.req_id)
-                        {
-                            Console.WriteLine("[Anti-Replay] Bỏ qua lệnh in trùng lặp (ReqId đã xử lý): " + req.req_id);
-                            SendPrintResponse(req.req_id, "DUPLICATE_REJECTED", "Yêu cầu in này đã được xử lý trước đó.");
-                            return;
-                        }
-                    }
-                    _ringBuffer[_ringIndex] = req.req_id;
-                    _ringIndex = (_ringIndex + 1) % _ringBuffer.Length;
-                }
+                // 1. Thẩm định an ninh bằng PrintSecurityGuard (3 Lớp: Screen Lock, Ephemeral Token, Single-Use Lock)
+                string rejectReason;
+                string statusCode;
+                bool valid = _securityGuard.ValidatePrintRequest(req.req_id, req.session_token, req.dossier_code, out rejectReason, out statusCode);
 
-                // 2. Anti-Spam Zero-Trust Tier 1: Active Screen Physical Interlock
-                // Bắt buộc trạm Kiosk phải đang hiển thị hồ sơ này trên màn hình dịch vụ công
-                string targetCode = !string.IsNullOrEmpty(req.dossier_code) ? req.dossier_code.Trim() : "";
-
-                if (_activeDossier == null || string.IsNullOrEmpty(_activeDossier.dossier_code))
+                if (!valid)
                 {
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("[Security Block] Bị từ chối: Trạm Kiosk đang ở trạng thái chờ (Không có hồ sơ nào trên màn hình).");
+                    Console.WriteLine(string.Format("  [BỘ LỌC TỪ CHỐI] {0} (Code: {1})", rejectReason, statusCode));
                     Console.ResetColor();
-                    SendPrintResponse(req.req_id, "REJECTED_KIOSK_IDLE", "Trạm Kiosk đang ở chế độ chờ. Vui lòng mở hồ sơ tại trạm trước khi in.");
+                    SendPrintResponse(req.req_id, statusCode, rejectReason);
                     return;
                 }
 
-                if (!string.IsNullOrEmpty(targetCode) && !string.Equals(targetCode, _activeDossier.dossier_code, StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine(string.Format("[Security Block] Bị từ chối: Mã hồ sơ '{0}' không khớp với hồ sơ đang mở trên màn hình '{1}'!", targetCode, _activeDossier.dossier_code));
-                    Console.ResetColor();
-                    SendPrintResponse(req.req_id, "REJECTED_SCREEN_MISMATCH", "Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk.");
-                    return;
-                }
+                // 2. Kiểm tra chống in lặp hồ sơ vĩnh viễn (Global Idempotency Lock)
+                string finalDossierCode = _securityGuard.GetCurrentProfileCode();
+                if (string.IsNullOrEmpty(finalDossierCode)) finalDossierCode = req.dossier_code;
 
-                // 3. Anti-Spam Zero-Trust Tier 2: Once-Per-Dossier Idempotency Lock
-                // Mỗi hồ sơ chỉ được in duy nhất 1 lần trong suốt vòng đời tiếp nhận
-                string finalDossierCode = _activeDossier.dossier_code;
                 lock (_historyLock)
                 {
                     if (_printedDossiers.Contains(finalDossierCode))
                     {
                         Console.ForegroundColor = ConsoleColor.Yellow;
-                        Console.WriteLine("[Security Block] Hồ sơ này đã in phiếu tiếp nhận trước đó: " + finalDossierCode);
+                        Console.WriteLine("[Bảo mật Toàn cục] Hồ sơ này đã in phiếu tiếp nhận trước đó: " + finalDossierCode);
                         Console.ResetColor();
                         SendPrintResponse(req.req_id, "ALREADY_PRINTED", "Hồ sơ này đã được in phiếu tiếp nhận trước đó. Vui lòng đến quầy giao dịch!");
                         return;
                     }
                 }
 
-                // 4. Assemble ESC/POS ticket
+                // 3. Chuẩn bị vé in ESC/POS
                 DossierInfo toPrint = new DossierInfo
                 {
                     dossier_code = finalDossierCode,
-                    citizen_name = !string.IsNullOrEmpty(_activeDossier.citizen_name) ? _activeDossier.citizen_name : req.citizen_name,
-                    cccd = !string.IsNullOrEmpty(_activeDossier.cccd) ? _activeDossier.cccd : req.cccd,
-                    phone = !string.IsNullOrEmpty(_activeDossier.phone) ? _activeDossier.phone : req.phone,
-                    agency = !string.IsNullOrEmpty(_activeDossier.agency) ? _activeDossier.agency : _config.agency,
-                    procedure = !string.IsNullOrEmpty(_activeDossier.procedure) ? _activeDossier.procedure : "Đăng ký tạm trú",
+                    citizen_name = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.citizen_name)) ? _activeDossier.citizen_name : req.citizen_name,
+                    cccd = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.cccd)) ? _activeDossier.cccd : req.cccd,
+                    phone = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.phone)) ? _activeDossier.phone : req.phone,
+                    agency = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.agency)) ? _activeDossier.agency : _config.agency,
+                    procedure = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.procedure)) ? _activeDossier.procedure : "Đăng ký tạm trú",
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 };
 
                 byte[] escPos = BuildEscPosTicket(toPrint);
 
-                // 5. Send raw ESC/POS command to USB thermal printer
+                // 4. Gửi lệnh in xuống máy in nhiệt USB
                 bool success = RawPrinter.SendBytesToPrinter(_config.printer_name, escPos);
 
                 if (success)
                 {
-                    // Ghi nhận hồ sơ đã in thành công vào cơ sở dữ liệu chống spam vĩnh viễn
+                    // Ghi nhận hồ sơ đã in thành công vào cơ sở dữ liệu lịch sử
                     RecordPrintedDossier(finalDossierCode, toPrint.citizen_name, req.req_id);
 
                     Console.ForegroundColor = ConsoleColor.Green;
                     Console.WriteLine("==================================================================");
                     Console.WriteLine("  >>> IN THÀNH CÔNG! Máy in đã nhả phiếu tiếp nhận! <<<         ");
-                    Console.WriteLine("  Mã hồ sơ: " + finalDossierCode + " | Khóa một lần duy nhất: OK ");
+                    Console.WriteLine("  Mã hồ sơ: " + finalDossierCode + " | Khóa 1 lần duy nhất: OK ");
                     Console.WriteLine("==================================================================\n");
                     Console.ResetColor();
 
                     SendPrintResponse(req.req_id, "SUCCESS", "In phiếu tiếp nhận thành công.");
+
+                    // Lớp 3: Tự động tiêu hủy phiên sau 3 giây để xóa trắng màn hình điện thoại công dân
+                    Task.Run(async () =>
+                    {
+                        await Task.Delay(3000);
+                        PurgeActiveSession("Đã hoàn tất in phiếu thành công - Tự động tiêu hủy phiên");
+                    });
                 }
                 else
                 {
