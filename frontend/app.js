@@ -13,7 +13,7 @@
   // --- Configuration ---
   const cfg = window.AUTOTICKET_CONFIG || {};
   const EMQX_CFG = cfg.EMQX || {};
-  const TIMEOUTS = cfg.TIMEOUTS || { CAMERA_INACTIVITY_SEC: 60, SESSION_INACTIVITY_SEC: 60, QR_SLIDING_WINDOW_SEC: 60 };
+  const TIMEOUTS = cfg.TIMEOUTS || { CAMERA_INACTIVITY_SEC: 60, SESSION_INACTIVITY_SEC: 180, QR_SLIDING_WINDOW_SEC: 180 };
 
   const EMQX_HOST = localStorage.getItem('AUTOTICKET_EMQX_HOST') || EMQX_CFG.HOST || 'y79b12d1.ala.eu-central-1.emqxsl.com';
   const EMQX_PORT = EMQX_CFG.PORT || 8084;
@@ -34,7 +34,7 @@
     html5QrScanner: null,
     camCountdownVal: 60,
     camTimer: null,
-    sessionCountdownVal: 60,
+    sessionCountdownVal: 180,
     sessionTimer: null,
     kioskId: null,
     ts: null,
@@ -481,11 +481,19 @@
       el.btnPrintTicket.disabled = true;
       el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK';
+      el.sessionDossierCode.innerText = 'Chờ chọn hồ sơ...';
+      el.sessionCitizenName.innerText = 'Vui lòng chọn hồ sơ trên màn hình Kiosk';
+      el.sessionCitizenCccd.innerText = '---';
+      el.sessionCitizenPhone.innerText = '---';
     } else {
       // ENABLED: Màn hình chi tiết hợp lệ & đủ dữ liệu
       el.btnPrintTicket.disabled = false;
       el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
+      if (dossier.expires_in) {
+        state.sessionCountdownVal = dossier.expires_in;
+        el.sessionCountdown.innerText = state.sessionCountdownVal;
+      }
     }
 
     triggerHaptic([40, 60, 40]);
@@ -602,7 +610,7 @@
       el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
     } else if (response.status === 'REJECTED_TIMEOUT') {
       triggerHaptic([80, 50, 80]);
-      alert('Phiên in đã hết hạn (> 60s). Vui lòng thao tác lại trên màn hình Kiosk.');
+      alert('Phiên in đã hết hạn (> 180s). Vui lòng thao tác lại trên màn hình Kiosk.');
       el.btnPrintTicket.disabled = true;
       el.btnPrintLabel.innerText = 'PHIÊN HẾT HẠN';
     } else if (response.status === 'REJECTED_SCREEN_MISMATCH') {

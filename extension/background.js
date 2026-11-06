@@ -185,7 +185,14 @@ function handleCloudMessage(data) {
       const payloadStr = dec.decode(bytes.subarray(offset));
       if (topic.includes('/print/request')) {
         console.log('[Background SW] Cloud Print Request Received -> Forwarding to Localhost Agent...');
-        forwardPrintToLocalAgent(payloadStr);
+        forwardPrintToLocalAgent(payloadStr).then(resData => {
+          if (resData) {
+            console.log('[Background SW] Local Agent Print Response via HTTP:', resData);
+            // DUAL-CHANNEL REDUNDANCY: Publish print response back to Cloud MQTT immediately!
+            sendMqttPublish(`kiosk/${EMQX_CONFIG.kiosk_id}/print/response`, JSON.stringify(resData), false);
+            sendMqttPublish(`vneid/${EMQX_CONFIG.kiosk_id}/print/response`, JSON.stringify(resData), false);
+          }
+        });
       } else if (topic.includes('/print/response')) {
         console.log('[Background SW] Cloud Print Response Received:', payloadStr);
         try {
@@ -249,12 +256,17 @@ async function forwardToLocalAgent(dossierPayload) {
 
 async function forwardPrintToLocalAgent(printPayloadStr) {
   try {
-    await fetch(`${LOCAL_AGENT_HTTP}/print`, {
+    const res = await fetch(`${LOCAL_AGENT_HTTP}/print`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: printPayloadStr
     });
+    if (res.ok) {
+      const data = await res.json();
+      return data;
+    }
   } catch (e) { }
+  return null;
 }
 
 // ========================================================

@@ -46,7 +46,7 @@ namespace AutoTicket.NativeAgent
         public long timestamp = 0;
         public string session_token = "";
         public long created_at = 0;
-        public int expires_in = 60;
+        public int expires_in = 180;
         public bool is_printed = false;
         public bool is_detail_screen = true;
         public bool ready_to_print = true;
@@ -115,7 +115,7 @@ namespace AutoTicket.NativeAgent
             {
                 if (string.IsNullOrEmpty(_activeSessionToken) || string.IsNullOrEmpty(_currentProfileCode)) return false;
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                if (now - _sessionCreatedAt > 60) return false;
+                if (now - _sessionCreatedAt > 180) return false;
                 return !_isPrinted;
             }
         }
@@ -158,11 +158,11 @@ namespace AutoTicket.NativeAgent
                     return false;
                 }
 
-                // Kiểm tra thời gian sống của phiên (Timeout 60s)
-                if (now - _sessionCreatedAt > 60)
+                // Kiểm tra thời gian sống của phiên (Timeout 180s = 3 phút)
+                if (now - _sessionCreatedAt > 180)
                 {
                     statusCode = "REJECTED_TIMEOUT";
-                    rejectReason = "Phiên in đã quá hạn (Timeout > 60s). Vui lòng thao tác lại tại trạm Kiosk.";
+                    rejectReason = "Phiên in đã quá hạn (Timeout > 180s). Vui lòng thao tác lại tại trạm Kiosk.";
                     return false;
                 }
 
@@ -411,26 +411,9 @@ namespace AutoTicket.NativeAgent
             LoadConfig();
             InitPrintedHistory();
 
-            // Default active dossier for initial test with dynamic session token
-            string initToken = Guid.NewGuid().ToString();
-            _activeDossier = new DossierInfo
-            {
-                dossier_code = "G01.917.306-261105-890048",
-                citizen_name = "NGUYỄN MINH NGỌC",
-                cccd = "092070002239",
-                phone = "0912612707",
-                agency = !string.IsNullOrEmpty(_config.agency) ? _config.agency : "Công an Phường Ninh Kiều",
-                procedure = "Cấp đổi thẻ căn cước công dân",
-                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                session_token = initToken,
-                created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                expires_in = 60,
-                is_printed = false,
-                is_detail_screen = true,
-                ready_to_print = true,
-                status = "ACTIVE"
-            };
-            _securityGuard.UpdateActiveSession(_activeDossier.dossier_code, initToken);
+            // Sẵn sàng ở chế độ Standby: Không nạp dữ liệu giả lập, chờ công dân chọn hồ sơ thực tế
+            _activeDossier = null;
+            _securityGuard.ClearSession();
 
             Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
             Console.WriteLine("  Cơ quan     : " + _config.agency);
@@ -443,7 +426,19 @@ namespace AutoTicket.NativeAgent
             if (args != null && args.Length > 0 && (args[0] == "--test-print" || args[0] == "-t"))
             {
                 Console.WriteLine("[CLI] Tham so --test-print duoc truyen, thuc hien in thu phieu ngay...");
-                byte[] testEsc = BuildEscPosTicket(_activeDossier);
+                DossierInfo sample = new DossierInfo
+                {
+                    dossier_code = "G01.917.306-261105-890048",
+                    citizen_name = "NGUYỄN MINH NGỌC",
+                    cccd = "092070002239",
+                    phone = "0912612707",
+                    agency = _config.agency,
+                    procedure = "Cấp đổi thẻ căn cước công dân",
+                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    is_detail_screen = true,
+                    ready_to_print = true
+                };
+                byte[] testEsc = BuildEscPosTicket(sample);
                 RawPrinter.SendBytesToPrinter(_config.printer_name, testEsc);
             }
 
@@ -624,7 +619,13 @@ namespace AutoTicket.NativeAgent
                             {
                                 if (path.Contains("/print"))
                                 {
-                                    HandlePrintRequest(body);
+                                    string res = HandlePrintRequest(body);
+                                    byte[] printBytes = Encoding.UTF8.GetBytes(res);
+                                    string printHeader = string.Format("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {0}\r\n\r\n", printBytes.Length);
+                                    byte[] pHeaderBytes = Encoding.UTF8.GetBytes(printHeader);
+                                    stream.Write(pHeaderBytes, 0, pHeaderBytes.Length);
+                                    stream.Write(printBytes, 0, printBytes.Length);
+                                    return;
                                 }
                                 else if (path.Contains("/clear") || body.Contains("CLEAR_SESSION") || body.Contains("SESSION_CLOSED"))
                                 {
@@ -635,21 +636,24 @@ namespace AutoTicket.NativeAgent
                                     var d = _json.Deserialize<DossierInfo>(body);
                                     if (d != null)
                                     {
-                                        _activeDossier = d;
-                                        if (d.status == "LIST_SCREEN" || !d.is_detail_screen)
+                                        if (d.status == "LIST_SCREEN" || !d.is_detail_screen || string.IsNullOrEmpty(d.dossier_code))
                                         {
+                                            _securityGuard.ClearSession();
+                                            _activeDossier = null;
                                             Console.ForegroundColor = ConsoleColor.Yellow;
-                                            Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Tạm khóa nút in");
+                                            Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Khóa phiên & Nút in");
                                             Console.ResetColor();
+                                            BroadcastStandbyToCloud();
                                         }
-                                        else if (!string.IsNullOrEmpty(d.dossier_code))
+                                        else
                                         {
+                                            _activeDossier = d;
                                             _securityGuard.UpdateActiveSession(d.dossier_code, d.session_token);
                                             Console.ForegroundColor = ConsoleColor.Green;
                                             Console.WriteLine(string.Format("[Local Extension IN] Hồ sơ chi tiết (Hình 2) ĐÃ SẴN SÀNG IN: {0} ({1})", d.dossier_code, d.citizen_name));
                                             Console.ResetColor();
+                                            BroadcastDossierToCloud(d);
                                         }
-                                        BroadcastDossierToCloud(d);
                                     }
                                 }
                             }
@@ -699,7 +703,12 @@ namespace AutoTicket.NativeAgent
 
                         if (path.Contains("/print"))
                         {
-                            HandlePrintRequest(body);
+                            string res = HandlePrintRequest(body);
+                            byte[] printResp = Encoding.UTF8.GetBytes(res);
+                            ctx.Response.ContentType = "application/json";
+                            ctx.Response.OutputStream.Write(printResp, 0, printResp.Length);
+                            ctx.Response.Close();
+                            return;
                         }
                         else if (path.Contains("/clear") || body.Contains("CLEAR_SESSION") || body.Contains("SESSION_CLOSED"))
                         {
@@ -710,21 +719,24 @@ namespace AutoTicket.NativeAgent
                             var d = _json.Deserialize<DossierInfo>(body);
                             if (d != null)
                             {
-                                _activeDossier = d;
-                                if (d.status == "LIST_SCREEN" || !d.is_detail_screen)
+                                if (d.status == "LIST_SCREEN" || !d.is_detail_screen || string.IsNullOrEmpty(d.dossier_code))
                                 {
+                                    _securityGuard.ClearSession();
+                                    _activeDossier = null;
                                     Console.ForegroundColor = ConsoleColor.Yellow;
-                                    Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Tạm khóa nút in");
+                                    Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Khóa phiên & Nút in");
                                     Console.ResetColor();
+                                    BroadcastStandbyToCloud();
                                 }
-                                else if (!string.IsNullOrEmpty(d.dossier_code))
+                                else
                                 {
+                                    _activeDossier = d;
                                     _securityGuard.UpdateActiveSession(d.dossier_code, d.session_token);
                                     Console.ForegroundColor = ConsoleColor.Green;
                                     Console.WriteLine(string.Format("[Local Extension IN] Hồ sơ chi tiết (Hình 2) ĐÃ SẴN SÀNG IN: {0} ({1})", d.dossier_code, d.citizen_name));
                                     Console.ResetColor();
+                                    BroadcastDossierToCloud(d);
                                 }
-                                BroadcastDossierToCloud(d);
                             }
                         }
                     }
@@ -910,7 +922,8 @@ namespace AutoTicket.NativeAgent
                         }
                     }
 
-                    if (!string.IsNullOrEmpty(foundCode))
+                    // Chỉ kích hoạt phiên khi thực sự bóc tách được cả Mã hồ sơ VÀ Họ tên người nộp trên màn hình chi tiết
+                    if (!string.IsNullOrEmpty(foundCode) && !string.IsNullOrEmpty(foundName))
                     {
                         foundAnyDossier = true;
                         if (foundCode != _lastScrapedCode || _activeDossier == null || !_securityGuard.IsSessionActive())
@@ -921,15 +934,15 @@ namespace AutoTicket.NativeAgent
                             var d = new DossierInfo
                             {
                                 dossier_code = foundCode,
-                                citizen_name = foundName ?? "NGUYỄN MINH NGỌC",
-                                cccd = foundCccd ?? "092070002239",
-                                phone = foundPhone ?? "0912612707",
-                                agency = foundAgency ?? "Công an Phường Ninh Kiều",
+                                citizen_name = foundName,
+                                cccd = foundCccd ?? "",
+                                phone = foundPhone ?? "",
+                                agency = foundAgency ?? _config.agency,
                                 procedure = "Cấp đổi thẻ căn cước công dân",
                                 timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                                 session_token = newToken,
                                 created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                                expires_in = 60,
+                                expires_in = 180,
                                 is_printed = false,
                                 is_detail_screen = true,
                                 ready_to_print = true,
@@ -948,7 +961,7 @@ namespace AutoTicket.NativeAgent
                             Console.WriteLine("  SĐT           : " + d.phone);
                             Console.WriteLine("  Cơ quan       : " + d.agency);
                             Console.WriteLine("  Session Token : " + d.session_token);
-                            Console.WriteLine("  Expires In    : 60s (Single-Use Locked)");
+                            Console.WriteLine("  Expires In    : 180s (Single-Use Locked)");
                             Console.WriteLine("==================================================================\n");
                             Console.ResetColor();
 
@@ -1006,6 +1019,18 @@ namespace AutoTicket.NativeAgent
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("[Cloud MQTT WSS Notice] " + ex.Message);
                     Console.ResetColor();
+                }
+                finally
+                {
+                    try
+                    {
+                        if (_wsCloud != null)
+                        {
+                            try { _wsCloud.Dispose(); } catch { }
+                            _wsCloud = null;
+                        }
+                    }
+                    catch { }
                 }
 
                 // 2. Fallback to Native TCP TLS (Port 8883) if WSS failed
@@ -1255,6 +1280,40 @@ namespace AutoTicket.NativeAgent
             }
         }
 
+        private static async Task BroadcastStandbyToCloudAsync()
+        {
+            try
+            {
+                var standby = new Dictionary<string, object>
+                {
+                    { "status", "LIST_SCREEN" },
+                    { "is_detail_screen", false },
+                    { "ready_to_print", false },
+                    { "dossier_code", "" },
+                    { "citizen_name", "Vui lòng chọn hồ sơ trên màn hình Kiosk" },
+                    { "procedure", "Quản lý hồ sơ DVC" },
+                    { "agency", _config.agency },
+                    { "session_token", "" },
+                    { "message", "Trạm Kiosk sẵn sàng - Chờ công dân chọn hồ sơ" },
+                    { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                };
+                string json = _json.Serialize(standby);
+                byte[] p1 = BuildMqttPublishPacket("kiosk/" + _config.kiosk_id + "/session/current", json, true);
+                byte[] p2 = BuildMqttPublishPacket("vneid/" + _config.kiosk_id + "/session/current", json, true);
+                await SendMqttPacketRawAsync(p1);
+                await SendMqttPacketRawAsync(p2);
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("[Cloud MQTT OUT] Standby mode broadcasted: Waiting for dossier selection");
+                Console.ResetColor();
+            }
+            catch { }
+        }
+
+        private static void BroadcastStandbyToCloud()
+        {
+            Task.Run(async () => await BroadcastStandbyToCloudAsync());
+        }
+
         private static void BroadcastDossierToCloud(DossierInfo d)
         {
             Task.Run(async () => await BroadcastDossierToCloudAsync(d));
@@ -1279,8 +1338,8 @@ namespace AutoTicket.NativeAgent
                         // 2. Keepalive PINGREQ
                         await SendMqttPacketRawAsync(BuildMqttPingPacket());
 
-                        // 3. Keep Dossier session retained in cloud
-                        if (_activeDossier != null)
+                        // 3. Keep Dossier session retained in cloud if active
+                        if (_activeDossier != null && _activeDossier.ready_to_print && !string.IsNullOrEmpty(_activeDossier.dossier_code))
                         {
                             await BroadcastDossierToCloudAsync(_activeDossier);
                         }
@@ -1353,9 +1412,13 @@ namespace AutoTicket.NativeAgent
                             {
                                 await SendMqttPacketRawAsync(subPacket);
                                 await BroadcastTelemetryToCloudAsync();
-                                if (_activeDossier != null)
+                                if (_activeDossier != null && _activeDossier.ready_to_print && !string.IsNullOrEmpty(_activeDossier.dossier_code))
                                 {
                                     await BroadcastDossierToCloudAsync(_activeDossier);
+                                }
+                                else
+                                {
+                                    await BroadcastStandbyToCloudAsync();
                                 }
                             });
                         }
@@ -1484,12 +1547,12 @@ namespace AutoTicket.NativeAgent
             catch { }
         }
 
-        private static void HandlePrintRequest(string payloadStr)
+        private static string HandlePrintRequest(string payloadStr)
         {
             try
             {
                 var req = _json.Deserialize<PrintRequest>(payloadStr);
-                if (req == null || string.IsNullOrEmpty(req.req_id)) return;
+                if (req == null || string.IsNullOrEmpty(req.req_id)) return "{\"status\":\"ERROR\",\"message\":\"Invalid request format\"}";
 
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine("\n==================================================================");
@@ -1512,7 +1575,7 @@ namespace AutoTicket.NativeAgent
                     Console.WriteLine(string.Format("  [BỘ LỌC TỪ CHỐI] {0} (Code: {1})", rejectReason, statusCode));
                     Console.ResetColor();
                     SendPrintResponse(req.req_id, statusCode, rejectReason);
-                    return;
+                    return "{\"status\":\"" + statusCode + "\",\"req_id\":\"" + req.req_id + "\",\"message\":\"" + rejectReason + "\"}";
                 }
 
                 // 2. Kiểm tra chống in lặp hồ sơ vĩnh viễn (Global Idempotency Lock)
@@ -1527,7 +1590,7 @@ namespace AutoTicket.NativeAgent
                         Console.WriteLine("[Bảo mật Toàn cục] Hồ sơ này đã in phiếu tiếp nhận trước đó: " + finalDossierCode);
                         Console.ResetColor();
                         SendPrintResponse(req.req_id, "ALREADY_PRINTED", "Hồ sơ này đã được in phiếu tiếp nhận trước đó. Vui lòng đến quầy giao dịch!");
-                        return;
+                        return "{\"status\":\"ALREADY_PRINTED\",\"req_id\":\"" + req.req_id + "\",\"message\":\"Hồ sơ này đã được in phiếu tiếp nhận trước đó.\"}";
                     }
                 }
 
@@ -1539,7 +1602,7 @@ namespace AutoTicket.NativeAgent
                     cccd = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.cccd)) ? _activeDossier.cccd : req.cccd,
                     phone = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.phone)) ? _activeDossier.phone : req.phone,
                     agency = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.agency)) ? _activeDossier.agency : _config.agency,
-                    procedure = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.procedure)) ? _activeDossier.procedure : "Đăng ký tạm trú",
+                    procedure = (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.procedure)) ? _activeDossier.procedure : "Cấp đổi thẻ căn cước công dân",
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 };
 
@@ -1568,6 +1631,8 @@ namespace AutoTicket.NativeAgent
                         await Task.Delay(3000);
                         PurgeActiveSession("Đã hoàn tất in phiếu thành công - Tự động tiêu hủy phiên");
                     });
+
+                    return "{\"status\":\"SUCCESS\",\"req_id\":\"" + req.req_id + "\",\"message\":\"In phiếu tiếp nhận thành công.\"}";
                 }
                 else
                 {
@@ -1576,11 +1641,13 @@ namespace AutoTicket.NativeAgent
                     Console.ResetColor();
 
                     SendPrintResponse(req.req_id, "ERROR", "Lỗi kết nối máy in phần cứng tại trạm.");
+                    return "{\"status\":\"ERROR\",\"req_id\":\"" + req.req_id + "\",\"message\":\"Lỗi kết nối máy in phần cứng tại trạm.\"}";
                 }
             }
             catch (Exception ex)
             {
                 Console.WriteLine("[HandlePrintRequest Error] " + ex.Message);
+                return "{\"status\":\"ERROR\",\"message\":\"" + ex.Message + "\"}";
             }
         }
 
