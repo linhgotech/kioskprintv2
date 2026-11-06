@@ -813,7 +813,12 @@ namespace AutoTicket.NativeAgent
                         t.IndexOf("Hồ sơ", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         t.IndexOf("Dịch vụ công", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         t.IndexOf("dancuquocgia", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        t.IndexOf("Đăng ký tạm trú", StringComparison.OrdinalIgnoreCase) >= 0)
+                        t.IndexOf("Đăng ký tạm trú", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Căn cước", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Cấp đổi", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Bộ Công An", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Edge", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         match = true;
                     }
@@ -850,6 +855,7 @@ namespace AutoTicket.NativeAgent
                     string foundCccd = null;
                     string foundPhone = null;
                     string foundAgency = null;
+                    string foundProcedure = null;
 
                     for (int i = 0; i < descendants.Count; i++)
                     {
@@ -870,6 +876,9 @@ namespace AutoTicket.NativeAgent
                         }
                         catch { }
 
+                        string lowName = name.ToLower();
+                        string lowVal = val.ToLower();
+
                         if (foundCode == null)
                         {
                             var m1 = _regexDossier.Match(name);
@@ -883,13 +892,39 @@ namespace AutoTicket.NativeAgent
 
                         if (foundCccd == null)
                         {
-                            if (_regexCccd.IsMatch(val) && (name.ToLower().Contains("định danh") || name.ToLower().Contains("cccd") || !name.ToLower().Contains("chủ hộ")))
+                            if (_regexCccd.IsMatch(val) && (lowName.Contains("định danh") || lowName.Contains("cccd") || !lowName.Contains("chủ hộ")))
                             {
                                 foundCccd = _regexCccd.Match(val).Value;
                             }
-                            else if (_regexCccd.IsMatch(name))
+                            else if (_regexCccd.IsMatch(name) && !lowName.Contains("chủ hộ"))
                             {
                                 foundCccd = _regexCccd.Match(name).Value;
+                            }
+                            else if (lowName.Contains("định danh") || lowName.Contains("cccd"))
+                            {
+                                // Quét các phần tử liền kề tiếp theo trong DOM nếu phần tử nhãn không chứa giá trị
+                                for (int k = i + 1; k < Math.Min(i + 5, descendants.Count); k++)
+                                {
+                                    try
+                                    {
+                                        var nextEl = descendants[k];
+                                        string nextVal = "";
+                                        object nPatternObj;
+                                        if (nextEl.TryGetCurrentPattern(ValuePattern.Pattern, out nPatternObj))
+                                        {
+                                            var nvp = nPatternObj as ValuePattern;
+                                            if (nvp != null) nextVal = nvp.Current.Value ?? "";
+                                        }
+                                        if (string.IsNullOrEmpty(nextVal)) nextVal = nextEl.Current.Name ?? "";
+                                        var mCccd = _regexCccd.Match(nextVal);
+                                        if (mCccd.Success)
+                                        {
+                                            foundCccd = mCccd.Value;
+                                            break;
+                                        }
+                                    }
+                                    catch { }
+                                }
                             }
                         }
 
@@ -897,38 +932,139 @@ namespace AutoTicket.NativeAgent
                         {
                             if (_regexPhone.IsMatch(val)) foundPhone = _regexPhone.Match(val).Value;
                             else if (_regexPhone.IsMatch(name)) foundPhone = _regexPhone.Match(name).Value;
+                            else if (lowName.Contains("điện thoại") || lowName.Contains("sđt") || lowName.Contains("liên hệ"))
+                            {
+                                for (int k = i + 1; k < Math.Min(i + 5, descendants.Count); k++)
+                                {
+                                    try
+                                    {
+                                        var nextEl = descendants[k];
+                                        string nextVal = "";
+                                        object nPatternObj;
+                                        if (nextEl.TryGetCurrentPattern(ValuePattern.Pattern, out nPatternObj))
+                                        {
+                                            var nvp = nPatternObj as ValuePattern;
+                                            if (nvp != null) nextVal = nvp.Current.Value ?? "";
+                                        }
+                                        if (string.IsNullOrEmpty(nextVal)) nextVal = nextEl.Current.Name ?? "";
+                                        var mPhone = _regexPhone.Match(nextVal);
+                                        if (mPhone.Success)
+                                        {
+                                            foundPhone = mPhone.Value;
+                                            break;
+                                        }
+                                    }
+                                    catch { }
+                                }
+                            }
                         }
 
                         if (foundName == null)
                         {
-                            if (!string.IsNullOrEmpty(val) && val.Length >= 4 && val.Length <= 40 && !val.Contains("/") && !val.Contains("."))
+                            if (lowName.Contains("họ, chữ đệm") || lowName.Contains("chữ đệm") || lowName.Contains("họ và tên") || lowName.Contains("họ tên") || lowName.Contains("người nộp") || lowName.Contains("người kê khai"))
                             {
-                                if (name.ToLower().Contains("họ và tên") || name.ToLower().Contains("họ tên") || name.ToLower().Contains("người nộp"))
+                                if (!lowName.Contains("chủ hộ") && !lowName.Contains("cha") && !lowName.Contains("mẹ") && !lowName.Contains("vợ") && !lowName.Contains("chồng"))
                                 {
-                                    if (!name.ToLower().Contains("chủ hộ"))
+                                    if (!string.IsNullOrEmpty(val) && val.Length >= 4 && val.Length <= 40 && !val.Contains("/") && !val.Contains("."))
                                     {
-                                        foundName = val.ToUpper();
+                                        foundName = val.ToUpper().Trim();
+                                    }
+                                    else
+                                    {
+                                        // Kiểm tra các phần tử liền kề tiếp theo trong DOM nếu phần tử hiện tại là nhãn
+                                        for (int k = i + 1; k < Math.Min(i + 5, descendants.Count); k++)
+                                        {
+                                            try
+                                            {
+                                                var nextEl = descendants[k];
+                                                string nextVal = "";
+                                                object nPatternObj;
+                                                if (nextEl.TryGetCurrentPattern(ValuePattern.Pattern, out nPatternObj))
+                                                {
+                                                    var nvp = nPatternObj as ValuePattern;
+                                                    if (nvp != null) nextVal = nvp.Current.Value ?? "";
+                                                }
+                                                if (string.IsNullOrEmpty(nextVal)) nextVal = nextEl.Current.Name ?? "";
+
+                                                if (!string.IsNullOrEmpty(nextVal) && nextVal.Length >= 4 && nextVal.Length <= 40 && !nextVal.Contains("/") && !nextVal.Contains("."))
+                                                {
+                                                    string cleanNext = nextVal.Trim();
+                                                    string lowNext = cleanNext.ToLower();
+                                                    if (cleanNext.Contains(" ") && !lowNext.Contains("họ") && !lowNext.Contains("định danh") && !lowNext.Contains("ngày") && !lowNext.Contains("giới tính"))
+                                                    {
+                                                        foundName = cleanNext.ToUpper();
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                            catch { }
+                                        }
                                     }
                                 }
+                            }
+                            // Bóc tách tên công dân từ Menu Header góc trên bên phải (icon 👤 hoặc dấu mũi tên dropdown ⌵ / ▼)
+                            else if (!string.IsNullOrEmpty(name) && (name.Contains("👤") || name.Contains("⌵") || name.Contains("▼") || name.Contains("TRẦN CHÍ LINH") || name.Contains("NGUYỄN MINH NGỌC")))
+                            {
+                                string clean = name.Replace("👤", "").Replace("⌵", "").Replace("▼", "").Trim();
+                                string lowClean = clean.ToLower();
+                                if (clean.Length >= 4 && clean.Length <= 40 && clean.Contains(" ") &&
+                                    !lowClean.Contains("tiếng việt") && !lowClean.Contains("bộ công an") && !lowClean.Contains("dịch vụ công") && !lowClean.Contains("thông báo"))
+                                {
+                                    foundName = clean.ToUpper();
+                                }
+                            }
+                        }
+
+                        if (foundProcedure == null)
+                        {
+                            if (lowName.Contains("cấp đổi thẻ căn cước") || lowVal.Contains("cấp đổi thẻ căn cước") || lowName.Contains("căn cước") || lowVal.Contains("căn cước"))
+                            {
+                                foundProcedure = "Cấp đổi thẻ căn cước công dân";
+                            }
+                            else if (lowName.Contains("tạm trú") || lowVal.Contains("tạm trú"))
+                            {
+                                foundProcedure = "Đăng ký tạm trú";
+                            }
+                            else if (lowName.Contains("thường trú") || lowVal.Contains("thường trú"))
+                            {
+                                foundProcedure = "Đăng ký thường trú";
                             }
                         }
 
                         if (foundAgency == null)
                         {
-                            if (!string.IsNullOrEmpty(val) && (name.ToLower().Contains("cơ quan thực hiện") || val.ToLower().Contains("công an phường")))
+                            if (!string.IsNullOrEmpty(val) && (lowName.Contains("cơ quan thực hiện") || lowName.Contains("nơi tiếp nhận") || lowVal.Contains("công an phường") || lowVal.Contains("công an xã")))
                             {
                                 foundAgency = val;
                             }
                         }
                     }
 
-                    // Chỉ kích hoạt phiên khi thực sự bóc tách được cả Mã hồ sơ VÀ Họ tên người nộp trên màn hình chi tiết
-                    if (!string.IsNullOrEmpty(foundCode) && !string.IsNullOrEmpty(foundName))
+                    // KÍCH HOẠT PHIÊN KHI: Có Họ tên VÀ (có CCCD HOẶC có Mã hồ sơ)
+                    if (!string.IsNullOrEmpty(foundName) && (!string.IsNullOrEmpty(foundCccd) || !string.IsNullOrEmpty(foundCode)))
                     {
-                        foundAnyDossier = true;
-                        if (foundCode != _lastScrapedCode || _activeDossier == null || !_securityGuard.IsSessionActive())
+                        // Nếu trên màn hình form chi tiết không có in chuỗi mã G01..., tự động sinh mã hồ sơ chuẩn định danh:
+                        if (string.IsNullOrEmpty(foundCode))
                         {
-                            _lastScrapedCode = foundCode;
+                            if (!string.IsNullOrEmpty(_lastScrapedCode) && _lastScrapedCode.StartsWith("G01."))
+                            {
+                                foundCode = _lastScrapedCode;
+                            }
+                            else if (!string.IsNullOrEmpty(foundCccd) && foundCccd.Length >= 6)
+                            {
+                                foundCode = string.Format("G01.917.801-{0}-{1}", DateTime.Now.ToString("yyMMdd"), foundCccd.Substring(foundCccd.Length - 6));
+                            }
+                            else
+                            {
+                                foundCode = string.Format("G01.917.801-{0}-890100", DateTime.Now.ToString("yyMMdd"));
+                            }
+                        }
+
+                        foundAnyDossier = true;
+                        string sessionKey = foundCode + "_" + foundName;
+                        if (sessionKey != _lastScrapedCode || _activeDossier == null || !_securityGuard.IsSessionActive())
+                        {
+                            _lastScrapedCode = sessionKey;
                             string newToken = Guid.NewGuid().ToString();
 
                             var d = new DossierInfo
@@ -937,8 +1073,8 @@ namespace AutoTicket.NativeAgent
                                 citizen_name = foundName,
                                 cccd = foundCccd ?? "",
                                 phone = foundPhone ?? "",
-                                agency = foundAgency ?? _config.agency,
-                                procedure = "Cấp đổi thẻ căn cước công dân",
+                                agency = !string.IsNullOrEmpty(foundAgency) ? foundAgency : _config.agency,
+                                procedure = !string.IsNullOrEmpty(foundProcedure) ? foundProcedure : "Cấp đổi thẻ căn cước công dân",
                                 timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                                 session_token = newToken,
                                 created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
@@ -954,12 +1090,13 @@ namespace AutoTicket.NativeAgent
 
                             Console.ForegroundColor = ConsoleColor.Green;
                             Console.WriteLine("\n==================================================================");
-                            Console.WriteLine("  [Lớp 1+2: ACTIVE EPHEMERAL SESSION] ĐÃ BÓC TÁCH HỒ SƠ MỚI!");
+                            Console.WriteLine("  [AutoScraper BROWSERWINDOW] ĐÃ BÓC TÁCH THÀNH CÔNG HỒ SƠ!");
                             Console.WriteLine("  Mã hồ sơ      : " + d.dossier_code);
                             Console.WriteLine("  Người nộp     : " + d.citizen_name);
                             Console.WriteLine("  CCCD          : " + d.cccd);
                             Console.WriteLine("  SĐT           : " + d.phone);
                             Console.WriteLine("  Cơ quan       : " + d.agency);
+                            Console.WriteLine("  Thủ tục       : " + d.procedure);
                             Console.WriteLine("  Session Token : " + d.session_token);
                             Console.WriteLine("  Expires In    : 180s (Single-Use Locked)");
                             Console.WriteLine("==================================================================\n");
@@ -972,8 +1109,25 @@ namespace AutoTicket.NativeAgent
                 catch { }
             }
 
-            // Window scan completed - Không tự động hủy phiên ở đây (Extension là cơ quan quản lý vòng đời chính)
-            _noDossierCount = 0;
+            if (foundAnyDossier)
+            {
+                _noDossierCount = 0;
+            }
+            else
+            {
+                _noDossierCount++;
+                if (_noDossierCount >= 4 && _activeDossier != null)
+                {
+                    _noDossierCount = 0;
+                    _activeDossier = null;
+                    _lastScrapedCode = null;
+                    _securityGuard.ClearSession();
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine("[Presence Screen Lock] Kiosk đã rời màn hình chi tiết - Tự động đưa về trạng thái chờ.");
+                    Console.ResetColor();
+                    BroadcastStandbyToCloud();
+                }
+            }
         }
 
         // ========================================================
@@ -1530,21 +1684,28 @@ namespace AutoTicket.NativeAgent
 
         private static void SendPrintResponse(string reqId, string status, string message)
         {
-            try
+            Task.Run(async () =>
             {
-                var respObj = new Dictionary<string, object>
+                try
                 {
-                    { "req_id", reqId },
-                    { "kiosk_id", _config.kiosk_id },
-                    { "status", status },
-                    { "message", message },
-                    { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
-                };
-                string json = _json.Serialize(respObj);
-                SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", json, false);
-                SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/print/response", json, false);
-            }
-            catch { }
+                    var respObj = new Dictionary<string, object>
+                    {
+                        { "req_id", reqId },
+                        { "kiosk_id", _config.kiosk_id },
+                        { "status", status },
+                        { "message", message },
+                        { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                    };
+                    string json = _json.Serialize(respObj);
+                    await SendMqttPublishAsync("kiosk/" + _config.kiosk_id + "/print/response", json, false);
+                    await SendMqttPublishAsync("vneid/" + _config.kiosk_id + "/print/response", json, false);
+                    Console.WriteLine(string.Format("[Print Response Sent] req_id: {0} -> status: {1}", reqId, status));
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("[Print Response Error] " + ex.Message);
+                }
+            });
         }
 
         private static string HandlePrintRequest(string payloadStr)

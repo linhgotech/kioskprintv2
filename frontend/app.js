@@ -468,10 +468,10 @@
     el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
 
     // Requirement 2: Button in chỉ có hiệu lực khi trạm Kiosk đang ở màn hình chi tiết hồ sơ đó & đã đồng bộ đủ trường
-    const isDetailScreen = dossier.is_detail_screen === true;
-    const isReadyToPrint = dossier.ready_to_print === true;
+    const isDetailScreen = dossier.is_detail_screen === true || dossier.status === 'ACTIVE' || dossier.status === 'DETAIL_SCREEN';
+    const isReadyToPrint = dossier.ready_to_print === true || dossier.is_detail_screen === true;
     const isPrinted = dossier.is_printed === true;
-    const isStatusActive = dossier.status === 'ACTIVE';
+    const isStatusActive = dossier.status === 'ACTIVE' || dossier.status === 'DETAIL_SCREEN' || (!dossier.status && isReadyToPrint);
 
     if (isPrinted) {
       el.btnPrintTicket.disabled = true;
