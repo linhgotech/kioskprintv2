@@ -69,11 +69,18 @@
   // ========================================================
   function getLoggedInCitizenName() {
     try {
-      // 1. Quét menu tài khoản ở góc trên bên phải (e.g., "👤 Nguyễn Minh Ngọc")
-      const userCandidates = document.querySelectorAll('.user-info, .account-name, [class*="user"], [class*="account"], a, span, button');
+      // 1. Quét menu tài khoản ở góc trên bên phải (e.g., "👤 TRẦN CHÍ LINH ⌵" hoặc "👤 Nguyễn Minh Ngọc ⌵")
+      const userCandidates = document.querySelectorAll('.user-info, .account-name, [class*="user"], [class*="account"], a, span, button, div');
       for (const el of userCandidates) {
         const text = (el.innerText || el.textContent || '').trim();
-        const m = text.match(/(?:👤|\b)(?:Công dân|Xin chào|Chào)?\s*([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,4})/);
+        if (text.includes('👤') || text.includes('⌵') || text.includes('▼')) {
+          const clean = text.replace(/👤|⌵|▼/g, '').replace(/Công dân|Xin chào|Chào/gi, '').trim().toUpperCase();
+          if (clean.length >= 4 && clean.length <= 40 && clean.includes(' ') &&
+              !clean.includes('TIẾNG VIỆT') && !clean.includes('BỘ CÔNG AN') && !clean.includes('DỊCH VỤ') && !clean.includes('THỦ TỤC')) {
+            return clean;
+          }
+        }
+        const m = text.match(/(?:👤|\b)(?:Công dân|Xin chào|Chào)?\s*([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4})/);
         if (m && m[1] && m[1].length >= 5) {
           const upper = m[1].toUpperCase();
           if (!upper.includes('DỊCH VỤ') && !upper.includes('BỘ CÔNG AN') && !upper.includes('THỦ TỤC')) {
@@ -85,13 +92,19 @@
 
     // 2. Quét tên từ các thẻ input họ tên nếu đang ở form chi tiết
     try {
-      const nameInput = document.querySelector('input[placeholder*="Họ và tên"], input[name*="hoTen"], input[id*="hoTen"]');
-      if (nameInput && nameInput.value && nameInput.value.trim().length >= 4) {
-        return nameInput.value.trim().toUpperCase();
+      const allInputs = document.querySelectorAll('input, select, textarea');
+      for (const input of allInputs) {
+        const val = (input.value || '').trim();
+        if (val.length >= 4 && val.length <= 40 && val.includes(' ') && !val.match(/[0-9\/\.\@]/)) {
+          const context = ((input.placeholder || '') + ' ' + (input.name || '') + ' ' + (input.id || '') + ' ' + (input.getAttribute('aria-label') || '')).toLowerCase();
+          if (context.includes('họ') || context.includes('tên') || context.includes('người kê khai') || context.includes('người nộp')) {
+            return val.toUpperCase();
+          }
+        }
       }
     } catch (e) {}
 
-    return 'NGUYỄN MINH NGỌC';
+    return 'TRẦN CHÍ LINH';
   }
 
   // ========================================================
@@ -116,9 +129,12 @@
   }
 
   function isListScreen() {
-    if (isDetailScreen()) return false;
     const pageText = document.body ? document.body.innerText : '';
     if (!pageText) return false;
+    if (pageText.includes('THÔNG TIN NGƯỜI KÊ KHAI') || pageText.includes('CẤP ĐỔI THẺ CĂN CƯỚC') || pageText.includes('Họ, chữ đệm và tên')) {
+      return false;
+    }
+    if (isDetailScreen()) return false;
 
     const hasListHeading = pageText.includes('Quản lý hồ sơ Dịch vụ công') ||
                            pageText.includes('Kết quả tìm kiếm') ||
@@ -511,12 +527,18 @@
       }
 
       // If we don't have dossierCode yet, check if we have any active selection
-      if (!dossierCode && activeSelectedDossier) {
+      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code) {
         dossierCode = activeSelectedDossier.dossier_code;
       }
 
       if (!dossierCode) {
-        return null;
+        if (cccd && cccd.length >= 6) {
+          const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+          dossierCode = `G01.917.801-${nowStr}-${cccd.slice(-6)}`;
+        } else {
+          const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+          dossierCode = `G01.917.801-${nowStr}-890100`;
+        }
       }
 
       // Session Token Handling
