@@ -395,11 +395,26 @@
       console.log(`[MQTT IN] ${topic}`, data);
 
       if (topic.includes('/session/current')) {
-        if (data && data.dossier_code && data.status !== 'SESSION_CLOSED') {
+        if (data && data.status === 'SESSION_CLOSED') {
+          console.log('[MQTT IN] Active session purged or closed by Kiosk screen exit.');
+          clearDossierSession();
+        } else if (data && data.status === 'LIST_SCREEN') {
+          console.log('[MQTT IN] Kiosk is on List Screen (Hình 1). Button disabled.');
+          renderDossierSession({
+            dossier_code: data.dossier_code || '',
+            procedure: data.procedure || 'Quản lý hồ sơ DVC',
+            citizen_name: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
+            cccd: '',
+            phone: '',
+            agency: data.agency || 'Công an Phường Ninh Kiều',
+            is_detail_screen: false,
+            ready_to_print: false,
+            status: 'LIST_SCREEN'
+          });
+        } else if (data && data.dossier_code) {
           console.log('[MQTT IN] Active Ephemeral Session Synchronized:', data.dossier_code, 'Token:', data.session_token);
           renderDossierSession(data);
-        } else if (!data || !data.dossier_code || data.status === 'SESSION_CLOSED') {
-          console.log('[MQTT IN] Active session purged or closed by Kiosk screen exit.');
+        } else {
           clearDossierSession();
         }
       }
@@ -436,27 +451,42 @@
     state.currentDossier = dossier;
     state.sessionToken = dossier.session_token || '';
 
-    el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa xác định';
-    el.sessionCitizenName.innerText = dossier.citizen_name || 'Người nộp hồ sơ';
+    el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa chọn hồ sơ';
+    el.sessionCitizenName.innerText = dossier.citizen_name || 'Vui lòng chọn hồ sơ trên Kiosk';
+
+    // Procedure
+    const procEl = document.getElementById('sessionProcedureText');
+    if (procEl) {
+      procEl.innerText = dossier.procedure || 'Thủ tục Dịch vụ công';
+    }
 
     // Mask CCCD (keep first 6 and last 2)
     const cccd = dossier.cccd || '';
-    el.sessionCitizenCccd.innerText = cccd.length >= 12 ? `${cccd.slice(0, 6)}******${cccd.slice(-2)}` : (cccd || 'Không có');
+    el.sessionCitizenCccd.innerText = cccd.length >= 12 ? `${cccd.slice(0, 6)}******${cccd.slice(-2)}` : (cccd || '---');
 
     // Mask Phone
     const phone = dossier.phone || '';
-    el.sessionCitizenPhone.innerText = phone.length >= 10 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : (phone || 'Không có');
+    el.sessionCitizenPhone.innerText = phone.length >= 10 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : (phone || '---');
 
-    el.sessionAgencyText.innerText = dossier.agency || 'Bộ phận Tiếp nhận & Trả kết quả';
+    el.sessionAgencyText.innerText = dossier.agency || 'Công an Phường Ninh Kiều';
     el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
 
-    // Check if session has already been printed
-    if (dossier.is_printed) {
+    // Requirement 2: Button in chỉ có hiệu lực khi trạm Kiosk đang ở màn hình chi tiết hồ sơ đó & đã đồng bộ đủ trường
+    const isDetailScreen = dossier.is_detail_screen === true;
+    const isReadyToPrint = dossier.ready_to_print === true;
+    const isPrinted = dossier.is_printed === true;
+    const isStatusActive = dossier.status === 'ACTIVE';
+
+    if (isPrinted) {
       el.btnPrintTicket.disabled = true;
       el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
-      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (1 LẦN DUY NHẤT)';
+      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (HOÀN TẤT)';
+    } else if (!isDetailScreen || !isReadyToPrint || !isStatusActive || !dossier.dossier_code) {
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+      el.btnPrintLabel.innerText = 'VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK';
     } else {
-      // Enable 3D Print CTA Button
+      // ENABLED: Màn hình chi tiết hợp lệ & đủ dữ liệu
       el.btnPrintTicket.disabled = false;
       el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';

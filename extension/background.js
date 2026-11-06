@@ -154,6 +154,10 @@ function handleCloudMessage(data) {
       sendMqttSubscribe(`kiosk/${EMQX_CONFIG.kiosk_id}/print/request`);
       sendMqttSubscribe(`vneid/${EMQX_CONFIG.kiosk_id}/print/request`);
 
+      // Subscribe to print responses to trigger automatic navigation back to list
+      sendMqttSubscribe(`kiosk/${EMQX_CONFIG.kiosk_id}/print/response`);
+      sendMqttSubscribe(`vneid/${EMQX_CONFIG.kiosk_id}/print/response`);
+
       // Flush pending queue
       while (pendingCloudQueue.length > 0) {
         const item = pendingCloudQueue.shift();
@@ -182,6 +186,23 @@ function handleCloudMessage(data) {
       if (topic.includes('/print/request')) {
         console.log('[Background SW] Cloud Print Request Received -> Forwarding to Localhost Agent...');
         forwardPrintToLocalAgent(payloadStr);
+      } else if (topic.includes('/print/response')) {
+        console.log('[Background SW] Cloud Print Response Received:', payloadStr);
+        try {
+          const resp = JSON.parse(payloadStr);
+          if (resp && (resp.status === 'SUCCESS' || resp.status === 'PRINTED')) {
+            console.log('[Background SW] Print Success! Broadcasting PRINT_SUCCESS_NAVIGATE_BACK to active tabs...');
+            chrome.tabs.query({}, (tabs) => {
+              if (tabs && tabs.length > 0) {
+                tabs.forEach(tab => {
+                  chrome.tabs.sendMessage(tab.id, { type: 'PRINT_SUCCESS_NAVIGATE_BACK', payload: resp }, () => {
+                    if (chrome.runtime.lastError) { /* ignore */ }
+                  });
+                });
+              }
+            });
+          }
+        } catch (e) { }
       }
     }
   } catch (e) {

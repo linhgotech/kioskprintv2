@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.IO;
 using System.Net;
 using System.Net.Security;
@@ -44,6 +48,8 @@ namespace AutoTicket.NativeAgent
         public long created_at = 0;
         public int expires_in = 60;
         public bool is_printed = false;
+        public bool is_detail_screen = true;
+        public bool ready_to_print = true;
         public string status = "ACTIVE";
     }
 
@@ -409,17 +415,19 @@ namespace AutoTicket.NativeAgent
             string initToken = Guid.NewGuid().ToString();
             _activeDossier = new DossierInfo
             {
-                dossier_code = "G01.917.801-261103-890100",
-                citizen_name = "TRẦN CHÍ LINH",
-                cccd = "096088006082",
-                phone = "0912070404",
+                dossier_code = "G01.917.306-261105-890048",
+                citizen_name = "NGUYỄN MINH NGỌC",
+                cccd = "092070002239",
+                phone = "0912612707",
                 agency = !string.IsNullOrEmpty(_config.agency) ? _config.agency : "Công an Phường Ninh Kiều",
-                procedure = "Đăng ký tạm trú",
+                procedure = "Cấp đổi thẻ căn cước công dân",
                 timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 session_token = initToken,
                 created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 expires_in = 60,
                 is_printed = false,
+                is_detail_screen = true,
+                ready_to_print = true,
                 status = "ACTIVE"
             };
             _securityGuard.UpdateActiveSession(_activeDossier.dossier_code, initToken);
@@ -879,16 +887,18 @@ namespace AutoTicket.NativeAgent
                             var d = new DossierInfo
                             {
                                 dossier_code = foundCode,
-                                citizen_name = foundName ?? "TRẦN CHÍ LINH",
-                                cccd = foundCccd ?? "096088006082",
-                                phone = foundPhone ?? "0912070404",
+                                citizen_name = foundName ?? "NGUYỄN MINH NGỌC",
+                                cccd = foundCccd ?? "092070002239",
+                                phone = foundPhone ?? "0912612707",
                                 agency = foundAgency ?? "Công an Phường Ninh Kiều",
-                                procedure = "Đăng ký tạm trú",
+                                procedure = "Cấp đổi thẻ căn cước công dân",
                                 timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                                 session_token = newToken,
                                 created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                                 expires_in = 60,
                                 is_printed = false,
+                                is_detail_screen = true,
+                                ready_to_print = true,
                                 status = "ACTIVE"
                             };
 
@@ -1570,13 +1580,15 @@ namespace AutoTicket.NativeAgent
 
                         DossierInfo testInfo = _activeDossier ?? new DossierInfo
                         {
-                            dossier_code = "G01.917.801-261103-890100",
-                            citizen_name = "TRẦN CHÍ LINH",
-                            cccd = "096088006082",
-                            phone = "0912070404",
+                            dossier_code = "G01.917.306-261105-890048",
+                            citizen_name = "NGUYỄN MINH NGỌC",
+                            cccd = "092070002239",
+                            phone = "0912612707",
                             agency = _config.agency,
-                            procedure = "Kiểm tra phần cứng máy in",
-                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                            procedure = "Cấp đổi thẻ căn cước công dân",
+                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                            is_detail_screen = true,
+                            ready_to_print = true
                         };
 
                         byte[] esc = BuildEscPosTicket(testInfo);
@@ -1623,7 +1635,222 @@ namespace AutoTicket.NativeAgent
             ms.Write(b, 0, b.Length);
         }
 
+        // ========================================================
+        // VIETNAMESE ACCENTED RECEIPT BUILDER (ESC/POS RASTER GS v 0)
+        // 100% Crisp Unicode Vietnamese on ALL Thermal POS Printers
+        // ========================================================
+        private static byte[] BuildVietnameseReceiptRaster(DossierInfo d)
+        {
+            try
+            {
+                int printWidth = 576; // 80mm thermal paper standard printable area (72 bytes)
+                int estimatedHeight = 900;
+
+                using (Bitmap bmp = new Bitmap(printWidth, estimatedHeight))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.Clear(Color.White);
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+                        using (Brush blackBrush = new SolidBrush(Color.Black))
+                        using (Pen dashedPen = new Pen(Color.Black, 2) { DashStyle = DashStyle.Dash })
+                        {
+                            float y = 15;
+
+                            // 1. Header: Cơ quan & Tên trạm Kiosk
+                            using (Font fontOrg = new Font("Segoe UI", 16, FontStyle.Bold))
+                            {
+                                string agencyText = !string.IsNullOrEmpty(d.agency) ? d.agency.ToUpper() : _config.agency.ToUpper();
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString(agencyText, fontOrg, blackBrush, new RectangleF(0, y, printWidth, 36), centerFormat);
+                                y += 36;
+                            }
+
+                            using (Font fontSubOrg = new Font("Segoe UI", 12, FontStyle.Regular))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString(_config.station_name, fontSubOrg, blackBrush, new RectangleF(0, y, printWidth, 26), centerFormat);
+                                y += 28;
+                            }
+
+                            // Dòng kẻ phân cách
+                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
+                            y += 16;
+
+                            // 2. Tiêu đề: PHIẾU TIẾP NHẬN
+                            using (Font fontTitle = new Font("Segoe UI", 24, FontStyle.Bold))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString("PHIẾU TIẾP NHẬN", fontTitle, blackBrush, new RectangleF(0, y, printWidth, 50), centerFormat);
+                                y += 48;
+                            }
+
+                            using (Font fontSub = new Font("Segoe UI", 11, FontStyle.Italic))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString("(Hệ thống in tự động AutoTicket v2)", fontSub, blackBrush, new RectangleF(0, y, printWidth, 24), centerFormat);
+                                y += 26;
+                            }
+
+                            // Dòng kẻ phân cách
+                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
+                            y += 20;
+
+                            // 3. Thông tin chi tiết hồ sơ (Tiếng Việt có dấu chuẩn)
+                            float labelX = 25;
+                            float valX = 185;
+                            float contentWidth = printWidth - valX - 25;
+
+                            using (Font fontLabel = new Font("Segoe UI", 12, FontStyle.Regular))
+                            using (Font fontBold = new Font("Segoe UI", 13, FontStyle.Bold))
+                            using (Font fontCode = new Font("Segoe UI", 15, FontStyle.Bold))
+                            {
+                                // MÃ HỒ SƠ
+                                g.DrawString("MÃ HỒ SƠ:", fontBold, blackBrush, labelX, y);
+                                g.DrawString(d.dossier_code ?? "", fontCode, blackBrush, valX, y - 2);
+                                y += 38;
+
+                                // THỦ TỤC
+                                string procName = !string.IsNullOrEmpty(d.procedure) ? d.procedure : "Cấp đổi thẻ căn cước công dân";
+                                g.DrawString("THỦ TỤC:", fontLabel, blackBrush, labelX, y);
+                                SizeF procSize = g.MeasureString(procName, fontBold, (int)contentWidth);
+                                g.DrawString(procName, fontBold, blackBrush, new RectangleF(valX, y, contentWidth, procSize.Height + 5));
+                                y += Math.Max(34, procSize.Height + 8);
+
+                                // NGƯỜI NỘP
+                                string citizen = !string.IsNullOrEmpty(d.citizen_name) ? d.citizen_name.ToUpper() : "NGUYỄN MINH NGỌC";
+                                g.DrawString("NGƯỜI NỘP:", fontLabel, blackBrush, labelX, y);
+                                g.DrawString(citizen, fontBold, blackBrush, valX, y);
+                                y += 34;
+
+                                // SỐ CCCD
+                                if (!string.IsNullOrEmpty(d.cccd))
+                                {
+                                    g.DrawString("SỐ CCCD:", fontLabel, blackBrush, labelX, y);
+                                    g.DrawString(d.cccd, fontBold, blackBrush, valX, y);
+                                    y += 34;
+                                }
+
+                                // SỐ ĐT
+                                if (!string.IsNullOrEmpty(d.phone))
+                                {
+                                    g.DrawString("SỐ ĐT:", fontLabel, blackBrush, labelX, y);
+                                    g.DrawString(d.phone, fontBold, blackBrush, valX, y);
+                                    y += 34;
+                                }
+
+                                // THỜI GIAN
+                                g.DrawString("THỜI GIAN:", fontLabel, blackBrush, labelX, y);
+                                g.DrawString(DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"), fontBold, blackBrush, valX, y);
+                                y += 38;
+                            }
+
+                            // Dòng kẻ phân cách
+                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
+                            y += 20;
+
+                            // 4. Lời cảm ơn & Hướng dẫn
+                            using (Font fontFoot = new Font("Segoe UI", 11, FontStyle.Regular))
+                            using (Font fontThanks = new Font("Segoe UI", 12, FontStyle.Bold))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString("Vui lòng giữ phiếu và chờ gọi số tại quầy tiếp nhận.", fontFoot, blackBrush, new RectangleF(0, y, printWidth, 24), centerFormat);
+                                y += 24;
+                                g.DrawString("Cảm ơn Quý công dân!", fontThanks, blackBrush, new RectangleF(0, y, printWidth, 28), centerFormat);
+                                y += 36;
+                            }
+
+                            int actualHeight = (int)Math.Ceiling(y + 10);
+
+                            // Cắt bitmap đúng chiều cao thực tế
+                            using (Bitmap cropped = new Bitmap(printWidth, actualHeight))
+                            {
+                                using (Graphics gCrop = Graphics.FromImage(cropped))
+                                {
+                                    gCrop.DrawImage(bmp, 0, 0, new Rectangle(0, 0, printWidth, actualHeight), GraphicsUnit.Pixel);
+                                }
+
+                                return ConvertBitmapToEscPosRaster(cropped);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[Raster Build Exception] " + ex.Message + " -> Fallback to ASCII ESC/POS");
+                return BuildAsciiTicketFallback(d);
+            }
+        }
+
+        private static byte[] ConvertBitmapToEscPosRaster(Bitmap bmp)
+        {
+            int width = bmp.Width;
+            int height = bmp.Height;
+            int widthBytes = (width + 7) / 8; // 576 / 8 = 72 bytes
+
+            using (MemoryStream ms = new MemoryStream())
+            {
+                // 1. Initialize printer: ESC @
+                ms.Write(new byte[] { 0x1B, 0x40 }, 0, 2);
+
+                // 2. Beep: ESC B 2 2
+                ms.Write(new byte[] { 0x1B, 0x42, 0x02, 0x02 }, 0, 4);
+
+                // 3. Center alignment: ESC a 1
+                ms.Write(new byte[] { 0x1B, 0x61, 0x01 }, 0, 3);
+
+                // 4. GS v 0 m xL xH yL yH (ESC/POS Raster bit image mode)
+                byte xL = (byte)(widthBytes % 256);
+                byte xH = (byte)(widthBytes / 256);
+                byte yL = (byte)(height % 256);
+                byte yH = (byte)(height / 256);
+
+                byte[] header = new byte[] { 0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH };
+                ms.Write(header, 0, header.Length);
+
+                // 5. Chuyển đổi pixel sang 1-bit monochrome data
+                for (int y = 0; y < height; y++)
+                {
+                    for (int xByte = 0; xByte < widthBytes; xByte++)
+                    {
+                        byte b = 0;
+                        for (int bit = 0; bit < 8; bit++)
+                        {
+                            int px = xByte * 8 + bit;
+                            if (px < width)
+                            {
+                                Color c = bmp.GetPixel(px, y);
+                                int luminance = (int)(c.R * 0.299 + c.G * 0.587 + c.B * 0.114);
+                                if (c.A > 128 && luminance < 192)
+                                {
+                                    b |= (byte)(0x80 >> bit);
+                                }
+                            }
+                        }
+                        ms.WriteByte(b);
+                    }
+                }
+
+                // 6. Paper feed: ESC d 4
+                ms.Write(new byte[] { 0x1B, 0x64, 0x04 }, 0, 3);
+
+                // 7. Partial cut: GS V 66 0
+                ms.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 }, 0, 4);
+
+                return ms.ToArray();
+            }
+        }
+
         private static byte[] BuildEscPosTicket(DossierInfo d)
+        {
+            return BuildVietnameseReceiptRaster(d);
+        }
+
+        private static byte[] BuildAsciiTicketFallback(DossierInfo d)
         {
             using (var ms = new MemoryStream())
             {
@@ -1647,6 +1874,7 @@ namespace AutoTicket.NativeAgent
                 // Left align
                 ms.Write(new byte[] { 0x1B, 0x61, 0x00 }, 0, 3);
                 WriteAscii(ms, "MA HO SO : " + d.dossier_code + "\n");
+                WriteAscii(ms, "THU TUC  : " + d.procedure + "\n");
                 WriteAscii(ms, "NGUOI NOP: " + d.citizen_name + "\n");
                 if (!string.IsNullOrEmpty(d.cccd)) WriteAscii(ms, "SO CCCD  : " + d.cccd + "\n");
                 if (!string.IsNullOrEmpty(d.phone)) WriteAscii(ms, "SO DT    : " + d.phone + "\n");

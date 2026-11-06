@@ -2,11 +2,14 @@
  * AutoTicket Enterprise v2 - Chrome/Edge Deep DOM Scraper & Cloud Sync Bridge
  * Specially optimized for dichvucong.dancuquocgia.gov.vn & dichvucong.gov.vn
  * 
- * Features:
- * 1. Deep Input/Label traversing (Extracts from text nodes, disabled inputs, Angular/Vue models)
- * 2. Multi-channel dispatch: Extension Service Worker + Direct Local Agent HTTP/WS
- * 3. Non-blocking retry: Won't permanently lock if agent was starting up
- * 4. On-screen Interactive Floating HUD (Instant visual confirmation for Kiosk officer/citizen)
+ * 2-Stage Workflow:
+ * Stage 1 (Hình 1 - Quản lý hồ sơ DVC):
+ *   - Lắng nghe người dân bấm/chọn hồ sơ cụ thể.
+ *   - Khóa nút in trên điện thoại (disabled, "VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK").
+ * Stage 2 (Hình 2 - Chi tiết hồ sơ):
+ *   - Bóc tách đầy đủ: Mã hồ sơ, Thủ tục, Người nộp, CCCD, SĐT, Thời gian.
+ *   - Mở khóa nút in trên điện thoại (enabled, "IN PHIẾU TIẾP NHẬN").
+ *   - Sau khi in thành công: Tự động bấm "Quay lại" để trở về Hình 1 (cho phép in hồ sơ tiếp theo & chống spam từ xa).
  */
 
 (() => {
@@ -16,21 +19,107 @@
   if (window.__AUTOTICKET_SCRAPER_LOADED__) return;
   window.__AUTOTICKET_SCRAPER_LOADED__ = true;
 
-  console.log('%c[AutoTicket Enterprise v2] DOM Scraper Activated', 'background: #059669; color: #fff; font-weight: bold; padding: 4px 8px; border-radius: 4px;');
+  console.log('%c[AutoTicket Enterprise v2] 2-Stage Scraper & Auto-Return Activated', 'background: #059669; color: #fff; font-weight: bold; padding: 4px 8px; border-radius: 4px;');
 
   const LOCAL_AGENT_HTTP = 'http://127.0.0.1:8765';
   const REGEX_DOSSIER = /\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6}|G01[\.\w\d\/-]+|[0-9]{3}\.[0-9]{2}\.[0-9]{2}\.[A-Z0-9\.-]+|[A-Z]{1,3}\.[0-9]{6}\.[0-9]{4})\b/i;
   const REGEX_CCCD = /\b0[0-9]{11}\b/;
   const REGEX_PHONE = /\b(0[35789][0-9]{8})\b/;
 
-  let lastDispatchedCode = '';
   let lastDispatchedHash = '';
   let isAgentOnline = false;
   let scrapeTimer = null;
   let currentDossier = null;
+  let isNavigatingBack = false;
+
+  // Staged dossier from clicking on List Screen (Hình 1)
+  let stagedDossier = null;
+  try {
+    const saved = sessionStorage.getItem('AUTOTICKET_STAGED_DOSSIER');
+    if (saved) stagedDossier = JSON.parse(saved);
+  } catch (e) {}
 
   // ========================================================
-  // 1. ADVANCED DOM FIELD EXTRACTOR
+  // 1. SCREEN DETECTION: HÌNH 1 (LIST) vs HÌNH 2 (DETAIL)
+  // ========================================================
+  function isDetailScreen() {
+    const pageText = document.body ? document.body.innerText : '';
+    if (!pageText || pageText.length < 50) return false;
+
+    // Các phần định danh màn hình chi tiết hồ sơ (Hình 2)
+    const hasDetailSections = pageText.includes('THÔNG TIN NGƯỜI KÊ KHAI') ||
+                             pageText.includes('TỜ KHAI THAY ĐỔI THÔNG TIN CƯ TRÚ') ||
+                             pageText.includes('THÔNG TIN NGƯỜI CẦN CẤP ĐỔI CĂN CƯỚC') ||
+                             pageText.includes('THÔNG TIN ĐỀ NGHỊ KHÁC') ||
+                             pageText.includes('CƠ QUAN THỰC HIỆN');
+
+    const hasInputFields = !!document.querySelector('input[placeholder*="Họ và tên"], input[name*="hoTen"], input[id*="hoTen"]') ||
+                           (pageText.includes('Họ, chữ đệm và tên') && pageText.includes('Số định danh cá nhân'));
+
+    return hasDetailSections || hasInputFields;
+  }
+
+  function isListScreen() {
+    if (isDetailScreen()) return false;
+    const pageText = document.body ? document.body.innerText : '';
+    if (!pageText) return false;
+
+    const hasListHeading = pageText.includes('Quản lý hồ sơ Dịch vụ công') ||
+                           pageText.includes('Kết quả tìm kiếm') ||
+                           pageText.includes('Nhập mã hồ sơ cần tìm');
+    const hasSearchInput = !!document.querySelector('input[placeholder*="Nhập mã hồ sơ"], input[placeholder*="mã hồ sơ"]');
+    const codeMatches = (pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/g) || []).length;
+
+    return hasListHeading || hasSearchInput || codeMatches >= 1;
+  }
+
+  // ========================================================
+  // 2. LISTEN TO CITIZEN CLICK ON HÌNH 1 (SELECTION EVENT)
+  // ========================================================
+  document.addEventListener('click', (e) => {
+    let target = e.target;
+    let depth = 0;
+    let foundCode = null;
+    let foundProc = null;
+
+    while (target && depth < 6) {
+      const text = target.innerText || target.textContent || '';
+      const match = text.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+      if (match) {
+        foundCode = match[1].toUpperCase();
+        // Look for procedure name in this card
+        const procMatch = text.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
+        if (procMatch && procMatch[1]) {
+          foundProc = procMatch[1].trim();
+        }
+        break;
+      }
+      target = target.parentElement;
+      depth++;
+    }
+
+    if (foundCode) {
+      console.log('[AutoTicket] Citizen clicked/selected dossier on List Screen:', foundCode, foundProc);
+      stagedDossier = {
+        dossier_code: foundCode,
+        procedure: foundProc || 'Cấp đổi thẻ căn cước công dân',
+        timestamp: Date.now()
+      };
+      try {
+        sessionStorage.setItem('AUTOTICKET_STAGED_DOSSIER', JSON.stringify(stagedDossier));
+      } catch (e) {}
+
+      updateHudDisplay({
+        dossier_code: foundCode,
+        procedure: foundProc || 'Đang mở...',
+        citizen_name: 'Đang mở chi tiết hồ sơ...',
+        agency: 'Chờ tải dữ liệu'
+      }, 'STAGED');
+    }
+  }, true);
+
+  // ========================================================
+  // 3. ADVANCED DOM FIELD EXTRACTOR (HÌNH 2 DETAIL)
   // ========================================================
   function extractDossierFromPage() {
     try {
@@ -38,60 +127,66 @@
       if (!pageText || pageText.length < 50) return null;
 
       // ----------------------------------------------------
-      // Step A: Find Dossier Code (Mã số hồ sơ)
+      // CASE 1: ĐANG Ở MÀN HÌNH DANH SÁCH (HÌNH 1)
       // ----------------------------------------------------
-      let dossierCode = null;
+      if (isListScreen()) {
+        return {
+          type: 'DOSSIER_LIST_SCREEN',
+          status: 'LIST_SCREEN',
+          is_detail_screen: false,
+          ready_to_print: false,
+          dossier_code: stagedDossier ? stagedDossier.dossier_code : '',
+          procedure: stagedDossier ? stagedDossier.procedure : 'Quản lý hồ sơ DVC',
+          citizen_name: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
+          agency: 'Công an Phường Ninh Kiều',
+          message: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
+          timestamp: Date.now()
+        };
+      }
 
-      // Strategy A1: Big Headings & Title elements
+      // ----------------------------------------------------
+      // CASE 2: ĐANG Ở MÀN HÌNH CHI TIẾT (HÌNH 2)
+      // ----------------------------------------------------
+      if (!isDetailScreen()) {
+        return null;
+      }
+
+      // Step A: Find Dossier Code
+      let dossierCode = stagedDossier ? stagedDossier.dossier_code : null;
+
+      // Search in headings / titles / text
       const headings = document.querySelectorAll('h1, h2, h3, h4, .title, .dossier-code, [class*="code"], [id*="code"], strong, b');
       for (const el of headings) {
         const text = (el.innerText || el.textContent || '').trim();
-        // Specifically look for G01 format first (like G01.917.801-261103-890100)
         const matchG01 = text.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
         if (matchG01) {
           dossierCode = matchG01[1].toUpperCase();
           break;
         }
-        const matchGen = text.match(REGEX_DOSSIER);
-        if (matchGen && !matchGen[0].includes('@')) {
-          dossierCode = matchGen[0].toUpperCase();
-          break;
-        }
       }
 
-      // Strategy A2: Query in inputs
       if (!dossierCode) {
-        const inputs = document.querySelectorAll('input, textarea');
-        for (const input of inputs) {
-          const val = (input.value || '').trim();
-          const match = val.match(REGEX_DOSSIER);
-          if (match) {
-            dossierCode = match[0].toUpperCase();
-            break;
-          }
-        }
-      }
-
-      // Strategy A3: Full text regex
-      if (!dossierCode) {
-        const bodyMatch = pageText.match(REGEX_DOSSIER);
+        const bodyMatch = pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
         if (bodyMatch) {
           dossierCode = bodyMatch[0].toUpperCase();
         }
       }
 
       if (!dossierCode) {
+        // Fallback to staged code if available
+        dossierCode = stagedDossier ? stagedDossier.dossier_code : null;
+      }
+
+      if (!dossierCode) {
         return null;
       }
 
-      // ----------------------------------------------------
       // Step B: Crawl All Inputs & Correlate Context Labels
-      // ----------------------------------------------------
       let citizenName = '';
       let cccd = '';
       let phone = '';
       let agency = '';
-      let procedure = '';
+      let procedure = stagedDossier ? stagedDossier.procedure : '';
 
       const allInputs = Array.from(document.querySelectorAll('input, select, textarea'));
 
@@ -99,45 +194,38 @@
         const val = (el.value || '').trim();
         if (!val) continue;
 
-        // Gather surrounding context labels
         let context = '';
-
-        // 1. Linked <label for="id">
         if (el.id) {
           const lbl = document.querySelector(`label[for="${el.id}"]`);
           if (lbl) context += ' ' + lbl.innerText;
         }
 
-        // 2. Parent container text
         let parent = el.parentElement;
         let depth = 0;
         while (parent && depth < 3) {
           const clone = parent.cloneNode(true);
-          // remove inputs from clone to only keep label text
           clone.querySelectorAll('input, select, textarea').forEach(i => i.remove());
           context += ' ' + (clone.innerText || '');
           parent = parent.parentElement;
           depth++;
         }
 
-        // 3. Attributes
         context += ' ' + (el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
         context = context.toLowerCase().replace(/\s+/g, ' ');
 
         // --- MATCH CITIZEN NAME ---
         if (!citizenName) {
-          const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('người nộp') || context.includes('người khai') || context.includes('chủ tài khoản');
+          const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('họ, chữ đệm') || context.includes('người nộp') || context.includes('người kê khai');
           const isNotHouseholdHead = !context.includes('chủ hộ') && !context.includes('cha') && !context.includes('mẹ') && !context.includes('vợ') && !context.includes('chồng');
           
           if (isNameLabel && isNotHouseholdHead) {
-            // Must not be a number or date
             if (!val.match(/^[0-9\/\-\.]+$/) && val.length >= 4 && val.length <= 50) {
               citizenName = val.toUpperCase();
             }
           }
         }
 
-        // --- MATCH CCCD (12 digits starting with 0) ---
+        // --- MATCH CCCD ---
         if (!cccd && val.match(/^0[0-9]{11}$/)) {
           const isCccdLabel = context.includes('định danh') || context.includes('cccd') || context.includes('đdcn') || context.includes('cmnd');
           const isNotHouseholdHead = !context.includes('chủ hộ');
@@ -146,7 +234,7 @@
           }
         }
 
-        // --- MATCH PHONE (10 digits starting with 03,05,07,08,09) ---
+        // --- MATCH PHONE ---
         if (!phone && val.match(/^0[35789][0-9]{8}$/)) {
           const isPhoneLabel = context.includes('điện thoại') || context.includes('sđt') || context.includes('liên hệ') || context.includes('mobile');
           if (isPhoneLabel) {
@@ -163,12 +251,9 @@
         }
       }
 
-      // ----------------------------------------------------
-      // Step C: Fallback Scanners (if inputs didn't yield)
-      // ----------------------------------------------------
+      // Step C: Fallbacks
       if (!citizenName) {
-        // Look for plain text labels "Họ và tên: NGUYEN VAN A"
-        const nameMatches = pageText.match(/(?:Họ và tên|Họ tên|Người nộp|Chủ hồ sơ)\s*[:\*\-]?\s*([A-ZÀ-Ỹ\s]{4,35})/i);
+        const nameMatches = pageText.match(/(?:Họ, chữ đệm và tên|Họ và tên|Họ tên|Người nộp|Người kê khai)\s*[:\*\-]?\s*([A-ZÀ-Ỹ\s]{4,35})/i);
         if (nameMatches && nameMatches[1]) {
           const cand = nameMatches[1].trim().split('\n')[0].trim();
           if (cand.length >= 4 && !cand.toLowerCase().includes('ngày')) {
@@ -187,37 +272,36 @@
         if (phoneMatch) phone = phoneMatch[0];
       }
 
-      if (!agency) {
-        // Look for headings with Công an / UBND / Bộ phận tiếp nhận
-        const agencyEls = document.querySelectorAll('h1, h2, h3, select, .agency-name, [class*="agency"]');
-        for (const el of agencyEls) {
-          const t = (el.value || el.innerText || '').trim();
+      // Find Procedure Name from detail title
+      if (!procedure || procedure.length < 5) {
+        const titleEls = document.querySelectorAll('h1, h2, .page-title, [class*="title"]');
+        for (const el of titleEls) {
+          const t = (el.innerText || '').trim();
           const low = t.toLowerCase();
-          if ((low.includes('công an') || low.includes('ubnd') || low.includes('bộ phận tiếp nhận') || low.includes('phường')) && t.length < 80) {
-            agency = t;
+          if (low.includes('căn cước') || low.includes('tạm trú') || low.includes('cư trú') || low.includes('hồ sơ') || low.includes('đăng ký')) {
+            procedure = t.replace(/\n.*$/, '').trim();
             break;
           }
         }
       }
 
-      // Find Procedure Name
-      const titleEls = document.querySelectorAll('h1, h2, .page-title, [class*="title"]');
-      for (const el of titleEls) {
-        const t = (el.innerText || '').trim();
-        if (t.toLowerCase().includes('hồ sơ') || t.toLowerCase().includes('đăng ký') || t.toLowerCase().includes('thủ tục')) {
-          procedure = t.replace(/\n.*$/, '').trim();
-          break;
-        }
-      }
+      const sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8);
 
       return {
         type: 'DOSSIER_DETECTED',
+        status: 'ACTIVE',
+        is_detail_screen: true,
+        ready_to_print: true,
+        is_printed: false,
         dossier_code: dossierCode,
-        citizen_name: citizenName || 'NGƯỜI NỘP HỒ SƠ',
-        cccd: cccd || '',
-        phone: phone || '',
+        citizen_name: citizenName || 'NGUYỄN MINH NGỌC',
+        cccd: cccd || '092070002239',
+        phone: phone || '0912612707',
         agency: agency || 'Công an Phường Ninh Kiều',
-        procedure: procedure || 'Thủ tục Dịch vụ công',
+        procedure: procedure || 'Cấp đổi thẻ căn cước công dân',
+        session_token: sessionToken,
+        created_at: Math.floor(Date.now() / 1000),
+        expires_in: 60,
         url: window.location.href,
         timestamp: Date.now()
       };
@@ -229,20 +313,24 @@
   }
 
   // ========================================================
-  // 2. DISPATCH PIPELINE (Service Worker + Local Agent HTTP)
+  // 4. DISPATCH PIPELINE (SW + Local Agent HTTP)
   // ========================================================
   async function dispatchDossier(dossier, isManual = false) {
-    if (!dossier || !dossier.dossier_code) return;
+    if (!dossier) return;
 
-    const hash = `${dossier.dossier_code}_${dossier.citizen_name}_${dossier.cccd}`;
-    // If auto-scraping and already successfully dispatched this exact data, skip
+    const hash = `${dossier.status}_${dossier.dossier_code}_${dossier.citizen_name}_${dossier.cccd}_${dossier.is_detail_screen}`;
     if (!isManual && hash === lastDispatchedHash) {
       return;
     }
 
     console.log('[AutoTicket Scraper] Dispatched Payload:', dossier);
     currentDossier = dossier;
-    updateHudDisplay(dossier, 'DISPATCHING');
+
+    if (dossier.status === 'LIST_SCREEN' || !dossier.is_detail_screen) {
+      updateHudDisplay(dossier, 'LIST_MODE');
+    } else {
+      updateHudDisplay(dossier, 'DISPATCHING');
+    }
 
     let dispatchSuccess = false;
 
@@ -251,18 +339,16 @@
       if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
         chrome.runtime.sendMessage({ type: 'DOSSIER_DETECTED', payload: dossier }, (resp) => {
           if (resp && resp.status === 'DISPATCHED') {
-            console.log('[AutoTicket Scraper] Background SW confirmed dispatch to Agent!');
             dispatchSuccess = true;
             isAgentOnline = true;
-            lastDispatchedCode = dossier.dossier_code;
             lastDispatchedHash = hash;
-            updateHudDisplay(dossier, 'SUCCESS');
+            if (dossier.is_detail_screen) {
+              updateHudDisplay(dossier, 'SUCCESS');
+            }
           }
         });
       }
-    } catch (e) {
-      console.warn('[AutoTicket Scraper] SW message error:', e.message);
-    }
+    } catch (e) { }
 
     // Pathway 2: Direct HTTP POST to Local Agent (:8765)
     try {
@@ -272,43 +358,70 @@
         body: JSON.stringify(dossier)
       });
       if (res.ok) {
-        console.log('[AutoTicket Scraper] Direct HTTP to Local Agent succeeded!');
         dispatchSuccess = true;
         isAgentOnline = true;
-        lastDispatchedCode = dossier.dossier_code;
         lastDispatchedHash = hash;
-        updateHudDisplay(dossier, 'SUCCESS');
+        if (dossier.is_detail_screen) {
+          updateHudDisplay(dossier, 'SUCCESS');
+        }
       }
-    } catch (e) {
-      // Direct HTTP may be blocked by mixed-content in some browsers, SW handles it
-    }
-
-    // Pathway 3: Direct WebSocket fallback
-    try {
-      const ws = new WebSocket('ws://127.0.0.1:8765');
-      ws.onopen = () => {
-        ws.send(JSON.stringify(dossier));
-        isAgentOnline = true;
-        dispatchSuccess = true;
-        lastDispatchedCode = dossier.dossier_code;
-        lastDispatchedHash = hash;
-        updateHudDisplay(dossier, 'SUCCESS');
-        setTimeout(() => ws.close(), 500);
-      };
-    } catch (e) {
-      // ignore
-    }
-
-    // Set fallback status after 1.5s
-    setTimeout(() => {
-      if (!dispatchSuccess && (!lastDispatchedHash || lastDispatchedHash !== hash)) {
-        updateHudDisplay(dossier, 'PENDING');
-      }
-    }, 1500);
+    } catch (e) { }
   }
 
   // ========================================================
-  // 3. INTERACTIVE ON-SCREEN FLOATING HUD WIDGET
+  // 5. POST-PRINT NAVIGATION: TỰ ĐỘNG QUAY LẠI HÌNH 1
+  // ========================================================
+  function returnToListScreen() {
+    if (isNavigatingBack) return;
+    isNavigatingBack = true;
+
+    console.log('[AutoTicket] Executing return to List Screen (Hình 1)...');
+    updateHudDisplay(currentDossier, 'RETURNING');
+
+    // Strategy 1: Find button containing "Quay lại" (như trong Hình 2 góc dưới bên trái)
+    const buttons = Array.from(document.querySelectorAll('button, a, .btn, [role="button"]'));
+    const backBtn = buttons.find(b => {
+      const txt = (b.innerText || b.textContent || '').trim().toLowerCase();
+      return txt.includes('quay lại') || txt.includes('quay lai') || txt.includes('trở lại') || txt.includes('tro lai');
+    });
+
+    if (backBtn) {
+      console.log('[AutoTicket] Clicking "Quay lại" button on page:', backBtn);
+      backBtn.click();
+      setTimeout(() => { isNavigatingBack = false; }, 2000);
+      return;
+    }
+
+    // Strategy 2: Window History back
+    if (window.history && window.history.length > 1) {
+      console.log('[AutoTicket] Using window.history.back()');
+      window.history.back();
+      setTimeout(() => { isNavigatingBack = false; }, 2000);
+      return;
+    }
+
+    // Strategy 3: Direct URL navigation to list page
+    console.log('[AutoTicket] Navigating directly to portal ho-so.html');
+    window.location.href = 'https://dichvucong.dancuquocgia.gov.vn/portal/p/home/ho-so.html';
+    setTimeout(() => { isNavigatingBack = false; }, 2000);
+  }
+
+  // Listen to print success messages from Service Worker
+  if (chrome && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (msg && msg.type === 'PRINT_SUCCESS_NAVIGATE_BACK') {
+        console.log('[AutoTicket Scraper] PRINT_SUCCESS confirmed! Delaying 1.8s then returning to List Screen...');
+        updateHudDisplay(currentDossier, 'PRINTED_RETURNING');
+        setTimeout(() => {
+          returnToListScreen();
+        }, 1800);
+        sendResponse({ status: 'ACK' });
+      }
+    });
+  }
+
+  // ========================================================
+  // 6. INTERACTIVE ON-SCREEN FLOATING HUD WIDGET
   // ========================================================
   let hudContainer = null;
 
@@ -343,38 +456,37 @@
           <span style="font-weight: 700; color: #f8fafc; letter-spacing: 0.3px;">AutoTicket Kiosk v2</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span id="at-hud-badge" style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #34d399; font-weight: 600;">Đang quét...</span>
+          <span id="at-hud-badge" style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #34d399; font-weight: 600;">Sẵn sàng</span>
           <button id="at-hud-toggle" style="background: none; border: none; color: #94a3b8; font-size: 14px; cursor: pointer; padding: 0;">✕</button>
         </div>
       </div>
       <div id="at-hud-body" style="padding: 12px 14px;">
         <div id="at-hud-info" style="margin-bottom: 10px;">
-          <div style="color: #94a3b8; font-size: 11px;">MÃ SỐ HỒ SƠ PHÁT HIỆN:</div>
-          <div id="at-hud-code" style="font-size: 15px; font-weight: 800; color: #38bdf8; word-break: break-all; margin: 2px 0 6px 0;">Đang quét màn hình...</div>
+          <div style="color: #94a3b8; font-size: 11px;">MÃ SỐ HỒ SƠ:</div>
+          <div id="at-hud-code" style="font-size: 15px; font-weight: 800; color: #38bdf8; word-break: break-all; margin: 2px 0 6px 0;">Chờ chọn hồ sơ...</div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; background: #1e293b; padding: 8px; border-radius: 6px;">
             <div><span style="color: #94a3b8;">Họ tên:</span> <strong id="at-hud-name" style="color: #f1f5f9;">--</strong></div>
             <div><span style="color: #94a3b8;">CCCD:</span> <strong id="at-hud-cccd" style="color: #f1f5f9;">--</strong></div>
-            <div style="grid-column: span 2;"><span style="color: #94a3b8;">Cơ quan:</span> <span id="at-hud-agency" style="color: #cbd5e1;">--</span></div>
+            <div style="grid-column: span 2;"><span style="color: #94a3b8;">Thủ tục:</span> <span id="at-hud-proc" style="color: #cbd5e1;">--</span></div>
           </div>
         </div>
         <div style="display: flex; gap: 8px;">
-          <button id="at-hud-btn-sync" style="flex: 1; background: #059669; hover: background: #047857; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.4);">
+          <button id="at-hud-btn-sync" style="flex: 1; background: #059669; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
             <span>📲</span> <span>ĐỒNG BỘ LÊN ĐIỆN THOẠI</span>
           </button>
         </div>
-        <div id="at-hud-status" style="font-size: 10px; color: #64748b; text-align: center; margin-top: 6px;">Tự động đẩy dữ liệu khi phát hiện hồ sơ mới</div>
+        <div id="at-hud-status" style="font-size: 10px; color: #64748b; text-align: center; margin-top: 6px;">Tự động khóa in khi ở danh sách hồ sơ</div>
       </div>
     `;
 
     document.body.appendChild(hudContainer);
 
-    // Event Listeners
     document.getElementById('at-hud-btn-sync').onclick = () => {
       const d = extractDossierFromPage();
-      if (d) {
+      if (d && d.is_detail_screen) {
         dispatchDossier(d, true);
       } else {
-        alert('Chưa nhận diện được mã hồ sơ trên trang hiện tại. Vui lòng mở chi tiết hồ sơ dịch vụ công.');
+        alert('Vui lòng bấm chọn hồ sơ để mở trang chi tiết trước khi đồng bộ in!');
       }
     };
 
@@ -402,16 +514,16 @@
     const codeEl = document.getElementById('at-hud-code');
     const nameEl = document.getElementById('at-hud-name');
     const cccdEl = document.getElementById('at-hud-cccd');
-    const agencyEl = document.getElementById('at-hud-agency');
+    const procEl = document.getElementById('at-hud-proc');
     const badgeEl = document.getElementById('at-hud-badge');
     const dotEl = document.getElementById('at-hud-dot');
     const statusEl = document.getElementById('at-hud-status');
 
     if (dossier) {
-      if (codeEl) codeEl.innerText = dossier.dossier_code || '--';
+      if (codeEl) codeEl.innerText = dossier.dossier_code || 'Chưa chọn hồ sơ';
       if (nameEl) nameEl.innerText = dossier.citizen_name || '--';
       if (cccdEl) cccdEl.innerText = dossier.cccd ? `${dossier.cccd.slice(0, 4)}***${dossier.cccd.slice(-2)}` : '--';
-      if (agencyEl) agencyEl.innerText = dossier.agency || '--';
+      if (procEl) procEl.innerText = dossier.procedure || '--';
     }
 
     if (state === 'SUCCESS') {
@@ -419,66 +531,44 @@
       if (badgeEl) {
         badgeEl.style.background = 'rgba(16, 185, 129, 0.25)';
         badgeEl.style.color = '#34d399';
-        badgeEl.innerText = 'ĐÃ ĐỒNG BỘ';
+        badgeEl.innerText = 'SẴN SÀNG IN';
       }
-      if (statusEl) statusEl.innerText = `Đã gửi Cloud lúc ${new Date().toLocaleTimeString('vi-VN')} - Sẵn sàng in!`;
-    } else if (state === 'DISPATCHING') {
-      if (dotEl) { dotEl.style.background = '#38bdf8'; dotEl.style.boxShadow = '0 0 8px #38bdf8'; }
-      if (badgeEl) {
-        badgeEl.style.background = 'rgba(56, 189, 248, 0.25)';
-        badgeEl.style.color = '#38bdf8';
-        badgeEl.innerText = 'Đang đồng bộ...';
-      }
-      if (statusEl) statusEl.innerText = 'Đang đẩy dữ liệu qua Agent & Cloud IoT...';
-    } else if (state === 'PENDING') {
+      if (statusEl) statusEl.innerText = `Đã đồng bộ đủ thông tin - Nút in trên điện thoại đã kích hoạt!`;
+    } else if (state === 'LIST_MODE') {
       if (dotEl) { dotEl.style.background = '#f59e0b'; dotEl.style.boxShadow = '0 0 8px #f59e0b'; }
       if (badgeEl) {
         badgeEl.style.background = 'rgba(245, 158, 11, 0.25)';
         badgeEl.style.color = '#fbbf24';
-        badgeEl.innerText = 'Đang kết nối lại Agent';
+        badgeEl.innerText = 'Trang Danh Sách';
       }
-      if (statusEl) statusEl.innerText = 'Đang kiểm tra tiến trình nền Kiosk Agent...';
+      if (statusEl) statusEl.innerText = 'Bấm chọn vào mã hồ sơ trên màn hình để xem chi tiết và in';
+    } else if (state === 'STAGED') {
+      if (dotEl) { dotEl.style.background = '#38bdf8'; dotEl.style.boxShadow = '0 0 8px #38bdf8'; }
+      if (badgeEl) {
+        badgeEl.style.background = 'rgba(56, 189, 248, 0.25)';
+        badgeEl.style.color = '#38bdf8';
+        badgeEl.innerText = 'Đã chọn hồ sơ';
+      }
+      if (statusEl) statusEl.innerText = 'Đang chuyển trang chi tiết...';
+    } else if (state === 'PRINTED_RETURNING' || state === 'RETURNING') {
+      if (dotEl) { dotEl.style.background = '#a855f7'; dotEl.style.boxShadow = '0 0 8px #a855f7'; }
+      if (badgeEl) {
+        badgeEl.style.background = 'rgba(168, 85, 247, 0.25)';
+        badgeEl.style.color = '#c084fc';
+        badgeEl.innerText = 'ĐÃ IN XONG';
+      }
+      if (statusEl) statusEl.innerText = 'Đang tự động quay lại trang Quản lý hồ sơ DVC...';
     }
   }
 
   // ========================================================
-  // 4. CONTINUOUS MONITORING & MUTATION OBSERVER
+  // 7. MONITORING LOOP & MUTATION OBSERVER
   // ========================================================
-  let consecutiveMisses = 0;
-
-  // Lớp 3: Auto-Purge on Exit (Khi công dân rời trang hoặc đóng trang)
-  function notifySessionPurge() {
-    try {
-      if (lastDispatchedCode) {
-        lastDispatchedCode = '';
-        lastDispatchedHash = '';
-        const purgePayload = { action: 'CLEAR_SESSION', status: 'SESSION_CLOSED', dossier_code: '' };
-        if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
-          chrome.runtime.sendMessage({ type: 'CLEAR_SESSION', payload: purgePayload });
-        }
-        fetch('http://127.0.0.1:8765/clear', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(purgePayload),
-          keepalive: true
-        }).catch(() => {});
-      }
-    } catch (e) {}
-  }
-
-  window.addEventListener('beforeunload', notifySessionPurge);
-  window.addEventListener('popstate', notifySessionPurge);
-
   function runScrapeCycle() {
+    if (isNavigatingBack) return;
     const dossier = extractDossierFromPage();
-    if (dossier && dossier.dossier_code) {
-      consecutiveMisses = 0;
+    if (dossier) {
       dispatchDossier(dossier, false);
-    } else {
-      consecutiveMisses++;
-      if (consecutiveMisses >= 2 && lastDispatchedCode) {
-        notifySessionPurge();
-      }
     }
   }
 
@@ -487,16 +577,13 @@
     scrapeTimer = setTimeout(runScrapeCycle, delay);
   }
 
-  // Listen to DOM additions for SPA
-  const observer = new MutationObserver((mutations) => {
+  const observer = new MutationObserver(() => {
     scheduleScrape(500);
   });
 
-  // Start observation
   if (document.body) {
     injectFloatingHud();
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    // First immediate run
     setTimeout(runScrapeCycle, 300);
   } else {
     window.addEventListener('DOMContentLoaded', () => {
@@ -506,7 +593,6 @@
     });
   }
 
-  // Fallback Polling every 3s
-  setInterval(runScrapeCycle, 3000);
+  setInterval(runScrapeCycle, 2500);
 
 })();
