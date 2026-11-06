@@ -430,21 +430,17 @@
   function clearDossierSession() {
     state.currentDossier = null;
     state.sessionToken = null;
-    if (el.sessionDossierCode) el.sessionDossierCode.innerText = 'Phiên đã kết thúc';
-    if (el.sessionCitizenName) el.sessionCitizenName.innerText = 'Vui lòng thao tác trên màn hình Kiosk';
+    if (el.sessionDossierCode) el.sessionDossierCode.innerText = 'Chờ chọn hồ sơ';
+    if (el.sessionCitizenName) el.sessionCitizenName.innerText = 'Vui lòng chọn hồ sơ trên màn hình Kiosk';
     if (el.sessionCitizenCccd) el.sessionCitizenCccd.innerText = '---';
     if (el.sessionCitizenPhone) el.sessionCitizenPhone.innerText = '---';
+    const procEl = document.getElementById('sessionProcedureText');
+    if (procEl) procEl.innerText = 'Quản lý hồ sơ DVC';
     if (el.btnPrintTicket) {
       el.btnPrintTicket.disabled = true;
       el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
     }
-    if (el.btnPrintLabel) el.btnPrintLabel.innerText = 'PHIÊN ĐÃ KẾT THÚC';
-    stopSessionCountdown();
-    setTimeout(() => {
-      if (state.currentView === 'dossier') {
-        window.goToHome();
-      }
-    }, 2500);
+    if (el.btnPrintLabel) el.btnPrintLabel.innerText = 'VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK';
   }
 
   function renderDossierSession(dossier) {

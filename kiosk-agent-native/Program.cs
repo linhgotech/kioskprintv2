@@ -626,16 +626,29 @@ namespace AutoTicket.NativeAgent
                                 {
                                     HandlePrintRequest(body);
                                 }
+                                else if (path.Contains("/clear") || body.Contains("CLEAR_SESSION") || body.Contains("SESSION_CLOSED"))
+                                {
+                                    PurgeActiveSession("Yêu cầu hủy phiên từ Extension");
+                                }
                                 else
                                 {
                                     var d = _json.Deserialize<DossierInfo>(body);
-                                    if (d != null && !string.IsNullOrEmpty(d.dossier_code))
+                                    if (d != null)
                                     {
                                         _activeDossier = d;
-                                        Console.ForegroundColor = ConsoleColor.Cyan;
-                                        Console.WriteLine(string.Format("[Local Extension IN] Dossier Detected: {0} ({1})", d.dossier_code, d.citizen_name));
-                                        Console.ResetColor();
-
+                                        if (d.status == "LIST_SCREEN" || !d.is_detail_screen)
+                                        {
+                                            Console.ForegroundColor = ConsoleColor.Yellow;
+                                            Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Tạm khóa nút in");
+                                            Console.ResetColor();
+                                        }
+                                        else if (!string.IsNullOrEmpty(d.dossier_code))
+                                        {
+                                            _securityGuard.UpdateActiveSession(d.dossier_code, d.session_token);
+                                            Console.ForegroundColor = ConsoleColor.Green;
+                                            Console.WriteLine(string.Format("[Local Extension IN] Hồ sơ chi tiết (Hình 2) ĐÃ SẴN SÀNG IN: {0} ({1})", d.dossier_code, d.citizen_name));
+                                            Console.ResetColor();
+                                        }
                                         BroadcastDossierToCloud(d);
                                     }
                                 }
@@ -682,16 +695,37 @@ namespace AutoTicket.NativeAgent
                     using (var reader = new StreamReader(ctx.Request.InputStream, ctx.Request.ContentEncoding))
                     {
                         string body = reader.ReadToEnd();
-                        var d = _json.Deserialize<DossierInfo>(body);
-                        if (d != null && !string.IsNullOrEmpty(d.dossier_code))
-                        {
-                            _activeDossier = d;
-                            Console.ForegroundColor = ConsoleColor.Cyan;
-                            Console.WriteLine(string.Format("[Local Extension IN] Dossier Detected: {0} ({1})", d.dossier_code, d.citizen_name));
-                            Console.ResetColor();
+                        string path = ctx.Request.Url.AbsolutePath.ToLower();
 
-                            // Broadcast to EMQX Cloud
-                            BroadcastDossierToCloud(d);
+                        if (path.Contains("/print"))
+                        {
+                            HandlePrintRequest(body);
+                        }
+                        else if (path.Contains("/clear") || body.Contains("CLEAR_SESSION") || body.Contains("SESSION_CLOSED"))
+                        {
+                            PurgeActiveSession("Yêu cầu hủy phiên từ Extension");
+                        }
+                        else
+                        {
+                            var d = _json.Deserialize<DossierInfo>(body);
+                            if (d != null)
+                            {
+                                _activeDossier = d;
+                                if (d.status == "LIST_SCREEN" || !d.is_detail_screen)
+                                {
+                                    Console.ForegroundColor = ConsoleColor.Yellow;
+                                    Console.WriteLine("[Local Extension IN] Kiosk đang ở danh sách hồ sơ (Hình 1) - Tạm khóa nút in");
+                                    Console.ResetColor();
+                                }
+                                else if (!string.IsNullOrEmpty(d.dossier_code))
+                                {
+                                    _securityGuard.UpdateActiveSession(d.dossier_code, d.session_token);
+                                    Console.ForegroundColor = ConsoleColor.Green;
+                                    Console.WriteLine(string.Format("[Local Extension IN] Hồ sơ chi tiết (Hình 2) ĐÃ SẴN SÀNG IN: {0} ({1})", d.dossier_code, d.citizen_name));
+                                    Console.ResetColor();
+                                }
+                                BroadcastDossierToCloud(d);
+                            }
                         }
                     }
 
@@ -925,23 +959,8 @@ namespace AutoTicket.NativeAgent
                 catch { }
             }
 
-            // Lớp 3: Tự động tiêu hủy phiên khi rời màn hình (Auto-Purge on Exit)
-            if (!foundAnyDossier)
-            {
-                if (_activeDossier != null && !string.IsNullOrEmpty(_activeDossier.dossier_code))
-                {
-                    _noDossierCount++;
-                    if (_noDossierCount >= 2)
-                    {
-                        PurgeActiveSession("Không phát hiện hồ sơ trên màn hình Kiosk (người dân đã rời trang)");
-                        _noDossierCount = 0;
-                    }
-                }
-            }
-            else
-            {
-                _noDossierCount = 0;
-            }
+            // Window scan completed - Không tự động hủy phiên ở đây (Extension là cơ quan quản lý vòng đời chính)
+            _noDossierCount = 0;
         }
 
         // ========================================================
@@ -1644,7 +1663,7 @@ namespace AutoTicket.NativeAgent
             try
             {
                 int printWidth = 576; // 80mm thermal paper standard printable area (72 bytes)
-                int estimatedHeight = 900;
+                int estimatedHeight = 1100;
 
                 using (Bitmap bmp = new Bitmap(printWidth, estimatedHeight))
                 {
@@ -1656,111 +1675,115 @@ namespace AutoTicket.NativeAgent
                         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
                         using (Brush blackBrush = new SolidBrush(Color.Black))
-                        using (Pen dashedPen = new Pen(Color.Black, 2) { DashStyle = DashStyle.Dash })
+                        using (Pen dashedPen = new Pen(Color.Black, 3) { DashStyle = DashStyle.Dash })
+                        using (Pen solidPen = new Pen(Color.Black, 3))
                         {
-                            float y = 15;
+                            float y = 14;
 
-                            // 1. Header: Cơ quan & Tên trạm Kiosk
-                            using (Font fontOrg = new Font("Segoe UI", 16, FontStyle.Bold))
+                            // 1. Header: Cơ quan & Tên trạm Kiosk (Cỡ chữ lớn 21pt Bold, nổi bật)
+                            using (Font fontOrg = new Font("Segoe UI", 21, FontStyle.Bold))
                             {
                                 string agencyText = !string.IsNullOrEmpty(d.agency) ? d.agency.ToUpper() : _config.agency.ToUpper();
                                 StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
-                                g.DrawString(agencyText, fontOrg, blackBrush, new RectangleF(0, y, printWidth, 36), centerFormat);
-                                y += 36;
+                                g.DrawString(agencyText, fontOrg, blackBrush, new RectangleF(10, y, printWidth - 20, 50), centerFormat);
+                                y += 46;
                             }
 
-                            using (Font fontSubOrg = new Font("Segoe UI", 12, FontStyle.Regular))
+                            using (Font fontSubOrg = new Font("Segoe UI", 14, FontStyle.Bold))
                             {
                                 StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
-                                g.DrawString(_config.station_name, fontSubOrg, blackBrush, new RectangleF(0, y, printWidth, 26), centerFormat);
+                                g.DrawString(_config.station_name, fontSubOrg, blackBrush, new RectangleF(10, y, printWidth - 20, 32), centerFormat);
+                                y += 32;
+                            }
+
+                            // Dòng kẻ phân cách đậm nét
+                            g.DrawLine(solidPen, 15, y, printWidth - 15, y);
+                            y += 18;
+
+                            // 2. Tiêu đề: PHIẾU TIẾP NHẬN (Cỡ chữ cực lớn 28pt Bold)
+                            using (Font fontTitle = new Font("Segoe UI", 28, FontStyle.Bold))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString("PHIẾU TIẾP NHẬN", fontTitle, blackBrush, new RectangleF(10, y, printWidth - 20, 58), centerFormat);
+                                y += 54;
+                            }
+
+                            using (Font fontSub = new Font("Segoe UI", 12, FontStyle.Italic))
+                            {
+                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
+                                g.DrawString("(Hệ thống in tự động AutoTicket v2)", fontSub, blackBrush, new RectangleF(10, y, printWidth - 20, 28), centerFormat);
                                 y += 28;
                             }
 
                             // Dòng kẻ phân cách
-                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
-                            y += 16;
+                            g.DrawLine(dashedPen, 15, y, printWidth - 15, y);
+                            y += 24;
 
-                            // 2. Tiêu đề: PHIẾU TIẾP NHẬN
-                            using (Font fontTitle = new Font("Segoe UI", 24, FontStyle.Bold))
-                            {
-                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
-                                g.DrawString("PHIẾU TIẾP NHẬN", fontTitle, blackBrush, new RectangleF(0, y, printWidth, 50), centerFormat);
-                                y += 48;
-                            }
+                            // 3. Thông tin chi tiết hồ sơ (Chữ lớn, cân đối toàn khổ giấy 80mm)
+                            float labelX = 15;
+                            float valX = 190;
+                            float contentWidth = printWidth - valX - 15; // 371 dots rộng rãi
 
-                            using (Font fontSub = new Font("Segoe UI", 11, FontStyle.Italic))
-                            {
-                                StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
-                                g.DrawString("(Hệ thống in tự động AutoTicket v2)", fontSub, blackBrush, new RectangleF(0, y, printWidth, 24), centerFormat);
-                                y += 26;
-                            }
-
-                            // Dòng kẻ phân cách
-                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
-                            y += 20;
-
-                            // 3. Thông tin chi tiết hồ sơ (Tiếng Việt có dấu chuẩn)
-                            float labelX = 25;
-                            float valX = 185;
-                            float contentWidth = printWidth - valX - 25;
-
-                            using (Font fontLabel = new Font("Segoe UI", 12, FontStyle.Regular))
-                            using (Font fontBold = new Font("Segoe UI", 13, FontStyle.Bold))
-                            using (Font fontCode = new Font("Segoe UI", 15, FontStyle.Bold))
+                            using (Font fontLabel = new Font("Segoe UI", 15, FontStyle.Bold))
+                            using (Font fontCode = new Font("Segoe UI", 20, FontStyle.Bold))
+                            using (Font fontProc = new Font("Segoe UI", 16, FontStyle.Bold))
+                            using (Font fontName = new Font("Segoe UI", 18, FontStyle.Bold))
+                            using (Font fontVal = new Font("Segoe UI", 17, FontStyle.Bold))
+                            using (Font fontTime = new Font("Segoe UI", 15, FontStyle.Bold))
                             {
                                 // MÃ HỒ SƠ
-                                g.DrawString("MÃ HỒ SƠ:", fontBold, blackBrush, labelX, y);
-                                g.DrawString(d.dossier_code ?? "", fontCode, blackBrush, valX, y - 2);
-                                y += 38;
+                                g.DrawString("MÃ HỒ SƠ:", fontLabel, blackBrush, labelX, y + 2);
+                                g.DrawString(d.dossier_code ?? "", fontCode, blackBrush, valX, y);
+                                y += 46;
 
                                 // THỦ TỤC
                                 string procName = !string.IsNullOrEmpty(d.procedure) ? d.procedure : "Cấp đổi thẻ căn cước công dân";
                                 g.DrawString("THỦ TỤC:", fontLabel, blackBrush, labelX, y);
-                                SizeF procSize = g.MeasureString(procName, fontBold, (int)contentWidth);
-                                g.DrawString(procName, fontBold, blackBrush, new RectangleF(valX, y, contentWidth, procSize.Height + 5));
-                                y += Math.Max(34, procSize.Height + 8);
+                                SizeF procSize = g.MeasureString(procName, fontProc, (int)contentWidth);
+                                g.DrawString(procName, fontProc, blackBrush, new RectangleF(valX, y, contentWidth, procSize.Height + 5));
+                                y += Math.Max(40, procSize.Height + 10);
 
                                 // NGƯỜI NỘP
                                 string citizen = !string.IsNullOrEmpty(d.citizen_name) ? d.citizen_name.ToUpper() : "NGUYỄN MINH NGỌC";
                                 g.DrawString("NGƯỜI NỘP:", fontLabel, blackBrush, labelX, y);
-                                g.DrawString(citizen, fontBold, blackBrush, valX, y);
-                                y += 34;
+                                g.DrawString(citizen, fontName, blackBrush, valX, y);
+                                y += 42;
 
                                 // SỐ CCCD
                                 if (!string.IsNullOrEmpty(d.cccd))
                                 {
                                     g.DrawString("SỐ CCCD:", fontLabel, blackBrush, labelX, y);
-                                    g.DrawString(d.cccd, fontBold, blackBrush, valX, y);
-                                    y += 34;
+                                    g.DrawString(d.cccd, fontVal, blackBrush, valX, y);
+                                    y += 40;
                                 }
 
                                 // SỐ ĐT
                                 if (!string.IsNullOrEmpty(d.phone))
                                 {
                                     g.DrawString("SỐ ĐT:", fontLabel, blackBrush, labelX, y);
-                                    g.DrawString(d.phone, fontBold, blackBrush, valX, y);
-                                    y += 34;
+                                    g.DrawString(d.phone, fontVal, blackBrush, valX, y);
+                                    y += 40;
                                 }
 
                                 // THỜI GIAN
                                 g.DrawString("THỜI GIAN:", fontLabel, blackBrush, labelX, y);
-                                g.DrawString(DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"), fontBold, blackBrush, valX, y);
-                                y += 38;
+                                g.DrawString(DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"), fontTime, blackBrush, valX, y);
+                                y += 44;
                             }
 
                             // Dòng kẻ phân cách
-                            g.DrawLine(dashedPen, 20, y, printWidth - 20, y);
-                            y += 20;
+                            g.DrawLine(dashedPen, 15, y, printWidth - 15, y);
+                            y += 24;
 
-                            // 4. Lời cảm ơn & Hướng dẫn
-                            using (Font fontFoot = new Font("Segoe UI", 11, FontStyle.Regular))
-                            using (Font fontThanks = new Font("Segoe UI", 12, FontStyle.Bold))
+                            // 4. Lời cảm ơn & Hướng dẫn (Chữ to, rõ ràng)
+                            using (Font fontFoot = new Font("Segoe UI", 13, FontStyle.Regular))
+                            using (Font fontThanks = new Font("Segoe UI", 16, FontStyle.Bold))
                             {
                                 StringFormat centerFormat = new StringFormat { Alignment = StringAlignment.Center };
-                                g.DrawString("Vui lòng giữ phiếu và chờ gọi số tại quầy tiếp nhận.", fontFoot, blackBrush, new RectangleF(0, y, printWidth, 24), centerFormat);
-                                y += 24;
-                                g.DrawString("Cảm ơn Quý công dân!", fontThanks, blackBrush, new RectangleF(0, y, printWidth, 28), centerFormat);
-                                y += 36;
+                                g.DrawString("Vui lòng giữ phiếu và chờ gọi số tại quầy tiếp nhận.", fontFoot, blackBrush, new RectangleF(10, y, printWidth - 20, 28), centerFormat);
+                                y += 30;
+                                g.DrawString("Cảm ơn Quý công dân!", fontThanks, blackBrush, new RectangleF(10, y, printWidth - 20, 34), centerFormat);
+                                y += 42;
                             }
 
                             int actualHeight = (int)Math.Ceiling(y + 10);
