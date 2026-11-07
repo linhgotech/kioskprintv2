@@ -361,6 +361,7 @@ namespace AutoTicket.NativeAgent
                 _lastScrapedCode = "";
                 _lastCleanDossierCode = "";
                 _lastCleanCitizenName = "";
+                _lastSelectedDossierCode = "";
                 _activeDossier = null;
 
                 var emptySession = new Dictionary<string, object>
@@ -641,6 +642,17 @@ namespace AutoTicket.NativeAgent
                                     {
                                         _lastExtensionSyncTime = DateTime.UtcNow;
 
+                                        // Ghi nhận ngay mã hồ sơ nếu có từ Extension
+                                        if (!string.IsNullOrEmpty(d.dossier_code) && d.dossier_code.StartsWith("G01."))
+                                        {
+                                            var mCodeSel = _regexDossier.Match(d.dossier_code);
+                                            if (mCodeSel.Success)
+                                            {
+                                                _lastSelectedDossierCode = mCodeSel.Value.ToUpper();
+                                                _lastCleanDossierCode = mCodeSel.Value.ToUpper();
+                                            }
+                                        }
+
                                         // BẢO VỆ CHẶT CHẼ: Chỉ kích hoạt phiên in khi thỏa mãn toàn bộ:
                                         // 1. Đang ở màn hình chi tiết hồ sơ (is_detail_screen == true)
                                         // 2. Trạng thái ACTIVE và ready_to_print == true
@@ -743,6 +755,17 @@ namespace AutoTicket.NativeAgent
                             {
                                 _lastExtensionSyncTime = DateTime.UtcNow;
 
+                                // Ghi nhận ngay mã hồ sơ nếu có từ Extension
+                                if (!string.IsNullOrEmpty(d.dossier_code) && d.dossier_code.StartsWith("G01."))
+                                {
+                                    var mCodeSel = _regexDossier.Match(d.dossier_code);
+                                    if (mCodeSel.Success)
+                                    {
+                                        _lastSelectedDossierCode = mCodeSel.Value.ToUpper();
+                                        _lastCleanDossierCode = mCodeSel.Value.ToUpper();
+                                    }
+                                }
+
                                 // BẢO VỆ CHẶT CHẼ: Chỉ kích hoạt phiên in khi thỏa mãn toàn bộ:
                                 // 1. Đang ở màn hình chi tiết hồ sơ (is_detail_screen == true)
                                 // 2. Trạng thái ACTIVE và ready_to_print == true
@@ -836,6 +859,10 @@ namespace AutoTicket.NativeAgent
         private static string _lastScrapedCode = "";
         private static string _lastCleanDossierCode = "";
         private static string _lastCleanCitizenName = "";
+        private static string _lastSelectedDossierCode = "";
+        private static string _harvestedTopDossierCode = "";
+        private static readonly List<string> _harvestedCodes = new List<string>();
+        private static readonly object _harvestLock = new object();
 
         private static void StartNativeWindowScraperLoop()
         {
@@ -1008,14 +1035,25 @@ namespace AutoTicket.NativeAgent
                         string lowVal = val.ToLower();
                         string checkVal = !string.IsNullOrEmpty(val) ? val.Trim() : name.Trim();
 
-                        if (foundCode == null)
+                        var mCode = _regexDossier.Match(name);
+                        if (!mCode.Success) mCode = _regexDossier.Match(val);
+                        if (mCode.Success)
                         {
-                            var m1 = _regexDossier.Match(name);
-                            if (m1.Success) foundCode = m1.Value.ToUpper();
-                            else
+                            string codeCand = mCode.Value.ToUpper();
+                            if (codeCand.StartsWith("G01."))
                             {
-                                var m2 = _regexDossier.Match(val);
-                                if (m2.Success) foundCode = m2.Value.ToUpper();
+                                if (foundCode == null) foundCode = codeCand;
+                                lock (_harvestLock)
+                                {
+                                    if (string.IsNullOrEmpty(_harvestedTopDossierCode))
+                                    {
+                                        _harvestedTopDossierCode = codeCand;
+                                    }
+                                    if (!_harvestedCodes.Contains(codeCand))
+                                    {
+                                        _harvestedCodes.Add(codeCand);
+                                    }
+                                }
                             }
                         }
 
@@ -1178,7 +1216,7 @@ namespace AutoTicket.NativeAgent
                     // Tuyệt đối không kích hoạt phiên in trên trang danh sách tìm kiếm
                     if (!string.IsNullOrEmpty(foundName) && !string.IsNullOrEmpty(foundCccd))
                     {
-                        // Làm sạch mã hồ sơ nếu tìm thấy
+                        // Làm sạch mã hồ sơ nếu tìm thấy trên màn hình
                         if (!string.IsNullOrEmpty(foundCode))
                         {
                             var cleanM = _regexDossier.Match(foundCode);
@@ -1186,20 +1224,40 @@ namespace AutoTicket.NativeAgent
                             else if (foundCode.Contains("_")) foundCode = foundCode.Split('_')[0];
                         }
 
-                        // Nếu trên form chi tiết không có chữ mã G01..., lấy từ mã sạch đã lưu hoặc sinh theo CCCD
-                        if (string.IsNullOrEmpty(foundCode))
+                        // Nếu trên form chi tiết không hiển thị chữ mã G01...:
+                        // Sử dụng cơ chế truy xuất thông minh từ các nguồn dữ liệu THỰC TẾ của công dân:
+                        if (string.IsNullOrEmpty(foundCode) || !foundCode.StartsWith("G01."))
                         {
-                            if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
+                            // 1. Mã do công dân vừa bấm chọn từ danh sách hoặc do Extension thông báo
+                            if (!string.IsNullOrEmpty(_lastSelectedDossierCode) && _lastSelectedDossierCode.StartsWith("G01."))
+                            {
+                                foundCode = _lastSelectedDossierCode;
+                            }
+                            // 2. Mã hồ sơ trên cùng (mới nhất) thu hoạch được từ trang danh sách kết quả tìm kiếm
+                            else if (!string.IsNullOrEmpty(_harvestedTopDossierCode) && _harvestedTopDossierCode.StartsWith("G01."))
+                            {
+                                foundCode = _harvestedTopDossierCode;
+                            }
+                            // 3. Mã sạch đã lưu trong phiên trước
+                            else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
                             {
                                 foundCode = _lastCleanDossierCode;
                             }
-                            else if (foundCccd.Length >= 6)
+                            // 4. Mã đầu tiên trong danh sách các mã thực tế thu hoạch được
+                            else
                             {
-                                foundCode = string.Format("G01.917.801-{0}-{1}", DateTime.Now.ToString("yyMMdd"), foundCccd.Substring(foundCccd.Length - 6));
+                                lock (_harvestLock)
+                                {
+                                    if (_harvestedCodes.Count > 0 && _harvestedCodes[0].StartsWith("G01."))
+                                    {
+                                        foundCode = _harvestedCodes[0];
+                                    }
+                                }
                             }
                         }
 
-                        if (!string.IsNullOrEmpty(foundCode))
+                        // TUYỆT ĐỐI KHÔNG TỰ SINH MÃ GIẢ: Chỉ phát sinh phiên in khi mã là mã thật bắt đầu bằng G01.
+                        if (!string.IsNullOrEmpty(foundCode) && foundCode.StartsWith("G01."))
                         {
                             foundAnyDossier = true;
                             // So sánh độc lập mã và họ tên - TUYỆT ĐỐI KHÔNG NỐI HỌ TÊN VÀO MÃ HỒ SƠ
