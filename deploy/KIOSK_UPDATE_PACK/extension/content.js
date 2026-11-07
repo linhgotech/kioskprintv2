@@ -25,7 +25,8 @@
   console.log('%c[AutoTicket Enterprise v2] Instant Selection & Deep Scraper Active', 'background: #059669; color: #fff; font-weight: bold; padding: 4px 8px; border-radius: 4px;');
 
   const LOCAL_AGENT_HTTP = 'http://127.0.0.1:8765';
-  const REGEX_DOSSIER = /\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6}|G01[\.\w\d\/-]+|[0-9]{3}\.[0-9]{2}\.[0-9]{2}\.[A-Z0-9\.-]+|[A-Z]{1,3}\.[0-9]{6}\.[0-9]{4})\b/i;
+  const REGEX_DOSSIER = /\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{4,8}|G01[A-Z0-9\.\-]{15,35}|[0-9]{3}\.[0-9]{2}\.[0-9]{2}\.[A-Z0-9\.-]+|[A-Z]{1,3}\.[0-9]{6}\.[0-9]{4})\b/i;
+  const REGEX_DOSSIER_GLOBAL = /\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{4,8}|G01[A-Z0-9\.\-]{15,35})\b/gi;
   const REGEX_CCCD = /\b0[0-9]{11}\b/;
   const REGEX_PHONE = /\b(0[35789][0-9]{8})\b/;
 
@@ -167,7 +168,7 @@
                            pageText.includes('Kết quả tìm kiếm') ||
                            pageText.includes('Nhập mã hồ sơ cần tìm');
     const hasSearchInput = !!document.querySelector('input[placeholder*="Nhập mã hồ sơ"], input[placeholder*="mã hồ sơ"]');
-    const codeMatches = (pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/g) || []).length;
+    const codeMatches = (pageText.match(REGEX_DOSSIER_GLOBAL) || []).length;
 
     return hasListHeading || hasSearchInput || codeMatches >= 1;
   }
@@ -178,7 +179,7 @@
   function selectAndDispatchDossier(dossierCode, procedureName, citizenName = null, cccd = null, phone = null, agency = null) {
     if (!dossierCode) return;
     dossierCode = dossierCode.toUpperCase().trim();
-    const cleanM = dossierCode.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+    const cleanM = dossierCode.match(REGEX_DOSSIER);
     if (cleanM) dossierCode = cleanM[1].toUpperCase();
     else if (dossierCode.includes('_')) dossierCode = dossierCode.split('_')[0].toUpperCase();
 
@@ -335,17 +336,14 @@
     // Check if clicked inside our own HUD widget
     if (target.closest && target.closest('#autoticket-floating-hud')) return;
 
-    let depth = 0;
+    let cur = target;
     let foundCode = null;
     let foundProc = null;
 
-    // Walk up the DOM tree, but stop if reaching a container with multiple dossiers
-    let current = target;
-    while (current && depth < 10) {
-      const text = (current.innerText || current.textContent || '').trim();
-      const allMatches = text.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/gi) || [];
-
-      // If this element contains exactly 1 dossier code, it is the unique card for that dossier!
+    // Walk up the DOM tree from clicked element
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const text = (cur.innerText || cur.textContent || '').trim();
+      const allMatches = text.match(REGEX_DOSSIER_GLOBAL) || [];
       if (allMatches.length === 1) {
         foundCode = allMatches[0].toUpperCase();
         const procMatch = text.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
@@ -354,11 +352,21 @@
         }
         break;
       } else if (allMatches.length > 1) {
-        // Element contains multiple dossiers (list container), do not match blindly from here
         break;
       }
-      current = current.parentElement;
-      depth++;
+      cur = cur.parentElement;
+    }
+
+    if (!foundCode) {
+      const row = target.closest('tr, li, [class*="item"], [class*="row"], [class*="card"]');
+      if (row) {
+        const rowMatches = (row.innerText || '').match(REGEX_DOSSIER_GLOBAL) || [];
+        if (rowMatches.length === 1) {
+          foundCode = rowMatches[0].toUpperCase();
+          const procMatch = (row.innerText || '').match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
+          if (procMatch && procMatch[1]) foundProc = procMatch[1].trim();
+        }
+      }
     }
 
     if (foundCode) {
@@ -377,11 +385,13 @@
     try {
       // 1. Quét toàn bộ HTML của trang để thu hoạch danh sách mã hồ sơ thực tế G01...
       const fullHtml = document.documentElement.innerHTML || '';
-      const allCodesMatched = fullHtml.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/gi) || [];
+      const allCodesMatched = fullHtml.match(REGEX_DOSSIER_GLOBAL) || [];
       const uniqueCodes = Array.from(new Set(allCodesMatched.map(c => c.toUpperCase())));
       
       if (uniqueCodes.length > 0) {
         localStorage.setItem('AUTOTICKET_ALL_CODES', JSON.stringify(uniqueCodes));
+        localStorage.setItem('AUTOTICKET_TOP_CODE', uniqueCodes[0]);
+        sessionStorage.setItem('AUTOTICKET_TOP_CODE', uniqueCodes[0]);
       }
 
       // 2. Tìm từng khối hồ sơ đơn lẻ và ánh xạ ID -> Code chính xác 100%
@@ -389,14 +399,14 @@
       let textNode;
       while ((textNode = walker.nextNode())) {
         const txt = (textNode.nodeValue || '').trim();
-        const m = txt.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        const m = txt.match(REGEX_DOSSIER);
         if (m) {
           const code = m[1].toUpperCase();
 
-          // Tìm card đơn lẻ: đi lên cho đến khi gặp container chứa từ 2 mã trở lên thì dừng lại
+          // Tìm card đơn lẻ: leo lên cho đến khi phần tử cha chứa từ 2 mã trở lên thì dừng lại
           let card = textNode.parentElement;
-          while (card && card.parentElement && card.parentElement !== document.body) {
-            const parentMatches = (card.parentElement.innerText || '').match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/gi) || [];
+          while (card && card.parentElement && card.parentElement !== document.body && card.parentElement !== document.documentElement) {
+            const parentMatches = (card.parentElement.innerText || '').match(REGEX_DOSSIER_GLOBAL) || [];
             if (parentMatches.length > 1) {
               break;
             }
@@ -408,35 +418,47 @@
             const procM = cardText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
             const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
 
+            // Ánh xạ mọi ID trong card's HTML (href, onclick, data-id, etc.)
+            const cardHtml = card.outerHTML || card.innerHTML || '';
+            const idMatches = cardHtml.match(/(?:id|item|hoso|record|data-id)[=:_\s'"\(\/]+(\d{6,12})/gi) || [];
+            for (const idStr of idMatches) {
+              const numM = idStr.match(/(\d{6,12})/);
+              if (numM && numM[1]) {
+                localStorage.setItem('AUTOTICKET_MAP_ID_' + numM[1], code);
+                sessionStorage.setItem('AUTOTICKET_MAP_ID_' + numM[1], code);
+                console.log(`[AutoTicket Mapped] ID ${numM[1]} -> ${code}`);
+              }
+            }
+
             // Gắn lắng nghe tương tác trực tiếp lên khối này
+            const onSelect = () => {
+              console.log('[AutoTicket Click] Selected:', code, proc);
+              markSelectedDossier(code, proc);
+            };
+
             if (!card.dataset.autoticketBound) {
               card.dataset.autoticketBound = 'true';
               card.style.cursor = 'pointer';
-
-              const onSelect = () => markSelectedDossier(code, proc);
               card.addEventListener('pointerdown', onSelect, true);
               card.addEventListener('click', onSelect, true);
+              card.addEventListener('touchstart', onSelect, true);
             }
 
-            // Tìm tất cả liên kết/onclick bên trong card đơn lẻ này để ánh xạ ID -> Code
-            const links = card.querySelectorAll ? Array.from(card.querySelectorAll('a, [onclick]')) : [];
-            if (card.tagName === 'A') links.push(card);
-
-            for (const a of links) {
-              const href = a.getAttribute('href') || '';
-              const onclick = a.getAttribute('onclick') || '';
-              const full = href + ' ' + onclick;
-              const mId = full.match(/\bid=(\d+)/i) || full.match(/\bid[=:'"]+(\d+)/i) || full.match(/\b(\d{7,10})\b/);
-              if (mId && mId[1]) {
-                localStorage.setItem('AUTOTICKET_MAP_ID_' + mId[1], code);
-                sessionStorage.setItem('AUTOTICKET_MAP_ID_' + mId[1], code);
-                console.log(`[AutoTicket Mapped] ID ${mId[1]} -> ${code}`);
+            const clickables = card.querySelectorAll ? Array.from(card.querySelectorAll('a, button, [onclick], [role="button"], tr, div')) : [];
+            for (const clk of clickables) {
+              if (!clk.dataset.autoticketBound) {
+                clk.dataset.autoticketBound = 'true';
+                clk.addEventListener('pointerdown', onSelect, true);
+                clk.addEventListener('click', onSelect, true);
+                clk.addEventListener('touchstart', onSelect, true);
               }
             }
           }
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[AutoTicket] indexListDossiers error:', e);
+    }
   }
 
   function injectQuickActionButtons() {
@@ -448,7 +470,7 @@
       for (const el of allEls) {
         if (el.children.length > 2) continue; // Only check leaf-like elements
         const txt = (el.innerText || el.textContent || '').trim();
-        const m = txt.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        const m = txt.match(REGEX_DOSSIER);
 
         if (m && m[1]) {
           const code = m[1].toUpperCase();
@@ -485,21 +507,7 @@
               const rowText = rowContainer.innerText || '';
               const procM = rowText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
               const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
-              try {
-                sessionStorage.setItem('AUTOTICKET_SELECTED_CODE', code);
-                sessionStorage.setItem('AUTOTICKET_SELECTED_PROC', proc);
-                localStorage.setItem('AUTOTICKET_SELECTED_CODE', code);
-                localStorage.setItem('AUTOTICKET_SELECTED_PROC', proc);
-                localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
-              } catch (err) {}
-
-              updateHudDisplay({
-                dossier_code: code,
-                procedure: proc,
-                citizen_name: getLoggedInCitizenName(),
-                cccd: '--',
-                phone: '--'
-              }, 'SELECTED_OPENING');
+              markSelectedDossier(code, proc);
 
               const targetLink = rowContainer.querySelector('a, [onclick]');
               if (targetLink && typeof targetLink.click === 'function') {
@@ -593,7 +601,7 @@
         const headings = document.querySelectorAll('h1, h2, h3, h4, .title, .dossier-code, [class*="code"], [id*="code"], strong, b');
         for (const el of headings) {
           const text = (el.innerText || el.textContent || '').trim();
-          const matchG01 = text.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+          const matchG01 = text.match(REGEX_DOSSIER);
           if (matchG01) {
             dossierCode = matchG01[1].toUpperCase();
             break;
@@ -603,7 +611,7 @@
 
       // Strategy A5: Body text
       if (!dossierCode) {
-        const bodyMatch = pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        const bodyMatch = pageText.match(REGEX_DOSSIER);
         if (bodyMatch) {
           dossierCode = bodyMatch[0].toUpperCase();
         }
@@ -611,17 +619,17 @@
 
       // Chuẩn hóa và làm sạch triệt để mã hồ sơ
       if (dossierCode) {
-        const cleanM = dossierCode.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        const cleanM = dossierCode.match(REGEX_DOSSIER);
         if (cleanM) dossierCode = cleanM[1].toUpperCase();
         else if (dossierCode.includes('_')) dossierCode = dossierCode.split('_')[0].toUpperCase();
       }
 
-      // Strategy A4: Check all inputs & attributes
+      // Strategy A6: Check all inputs & attributes
       if (!dossierCode) {
         const inputs = document.querySelectorAll('input, select, textarea, [data-code]');
         for (const input of inputs) {
           const val = (input.value || input.getAttribute('data-code') || '').trim();
-          const match = val.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+          const match = val.match(REGEX_DOSSIER);
           if (match) {
             dossierCode = match[0].toUpperCase();
             break;
@@ -763,14 +771,28 @@
         dossierCode = activeSelectedDossier.dossier_code;
       }
 
-      // Chỉ lấy mã duy nhất khi công dân có ĐÚNG 1 bộ hồ sơ trong toàn bộ tài khoản
+      // Quét mã trên toàn bộ HTML của màn hình chi tiết nếu có
+      if (!dossierCode) {
+        const fullHtml = document.documentElement.innerHTML || '';
+        const mHtml = fullHtml.match(REGEX_DOSSIER);
+        if (mHtml && mHtml[1]) {
+          dossierCode = mHtml[1].toUpperCase();
+        }
+      }
+
+      // Fallback thông minh: Lấy mã đầu tiên trong danh mục thực tế của công dân nếu chưa có lựa chọn cụ thể
       if (!dossierCode) {
         try {
-          const allStr = localStorage.getItem('AUTOTICKET_ALL_CODES');
-          if (allStr) {
-            const arr = JSON.parse(allStr);
-            if (Array.isArray(arr) && arr.length === 1 && arr[0].startsWith('G01.')) {
-              dossierCode = arr[0];
+          const topCode = sessionStorage.getItem('AUTOTICKET_TOP_CODE') || localStorage.getItem('AUTOTICKET_TOP_CODE');
+          if (topCode && topCode.startsWith('G01.')) {
+            dossierCode = topCode;
+          } else {
+            const allStr = localStorage.getItem('AUTOTICKET_ALL_CODES');
+            if (allStr) {
+              const arr = JSON.parse(allStr);
+              if (Array.isArray(arr) && arr.length > 0 && arr[0].startsWith('G01.')) {
+                dossierCode = arr[0];
+              }
             }
           }
         } catch (e) {}

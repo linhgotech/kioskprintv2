@@ -655,6 +655,9 @@ namespace AutoTicket.NativeAgent
                                             {
                                                 _lastSelectedDossierCode = mCodeSel.Value.ToUpper();
                                                 _lastCleanDossierCode = mCodeSel.Value.ToUpper();
+                                                Console.ForegroundColor = ConsoleColor.Cyan;
+                                                Console.WriteLine("[Local Ingestion] Đã ghi nhận mã hồ sơ được chọn: " + _lastSelectedDossierCode);
+                                                Console.ResetColor();
                                             }
                                         }
 
@@ -768,6 +771,9 @@ namespace AutoTicket.NativeAgent
                                     {
                                         _lastSelectedDossierCode = mCodeSel.Value.ToUpper();
                                         _lastCleanDossierCode = mCodeSel.Value.ToUpper();
+                                        Console.ForegroundColor = ConsoleColor.Cyan;
+                                        Console.WriteLine("[Local Ingestion] Đã ghi nhận mã hồ sơ được chọn: " + _lastSelectedDossierCode);
+                                        Console.ResetColor();
                                     }
                                 }
 
@@ -921,10 +927,9 @@ namespace AutoTicket.NativeAgent
 
         private static void ScanWindowsForDossier()
         {
-            // Nếu Extension đang hoạt động (giao tiếp trong vòng 180 giây),
-            // Extension là nguồn dữ liệu chính xác duy nhất từ DOM trình duyệt.
-            // UIA Scraper nhường quyền hoàn toàn để không gây xung đột / lặp gửi.
-            if ((DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180)
+            // Chỉ nhường quyền khi Extension ĐÃ bóc tách thành công một hồ sơ chi tiết và đang ở trạng thái sẵn sàng in
+            if (_activeDossier != null && _activeDossier.is_detail_screen && _activeDossier.ready_to_print &&
+                (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180)
             {
                 return;
             }
@@ -1265,24 +1270,31 @@ namespace AutoTicket.NativeAgent
                             else if (foundCode.Contains("_")) foundCode = foundCode.Split('_')[0];
                         }
 
-                        // ƯU TIÊN SỐ 1: Mã hồ sơ do công dân vừa bấm chọn trực tiếp trên Kiosk hoặc Extension thông báo
+                        // 1. Ưu tiên số 1: Mã hồ sơ do công dân vừa bấm chọn trực tiếp trên Kiosk hoặc Extension thông báo
                         if (!string.IsNullOrEmpty(_lastSelectedDossierCode) && _lastSelectedDossierCode.StartsWith("G01."))
                         {
                             foundCode = _lastSelectedDossierCode;
                         }
+                        else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
+                        {
+                            foundCode = _lastCleanDossierCode;
+                        }
                         else if (string.IsNullOrEmpty(foundCode) || !foundCode.StartsWith("G01."))
                         {
-                            // Nếu trên form chi tiết không có mã và chưa có click cụ thể:
-                            // CHỈ cho phép gán mã tự động nếu công dân có ĐÚNG 1 bộ hồ sơ duy nhất trong danh sách
-                            lock (_harvestLock)
+                            // 2. Mã thu hoạch trên cùng từ danh sách kết quả tìm kiếm
+                            if (!string.IsNullOrEmpty(_harvestedTopDossierCode) && _harvestedTopDossierCode.StartsWith("G01."))
                             {
-                                if (_harvestedCodes.Count == 1 && _harvestedCodes[0].StartsWith("G01."))
+                                foundCode = _harvestedTopDossierCode;
+                            }
+                            // 3. Mã đầu tiên trong danh sách các mã thực tế thu hoạch được
+                            else
+                            {
+                                lock (_harvestLock)
                                 {
-                                    foundCode = _harvestedCodes[0];
-                                }
-                                else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
-                                {
-                                    foundCode = _lastCleanDossierCode;
+                                    if (_harvestedCodes.Count > 0 && _harvestedCodes[0].StartsWith("G01."))
+                                    {
+                                        foundCode = _harvestedCodes[0];
+                                    }
                                 }
                             }
                         }
