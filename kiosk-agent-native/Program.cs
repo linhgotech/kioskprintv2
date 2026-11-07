@@ -18,6 +18,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Automation;
+using Microsoft.Win32;
 
 namespace AutoTicket.NativeAgent
 {
@@ -33,6 +34,7 @@ namespace AutoTicket.NativeAgent
         public string emqx_user = "kiosk_backend_user";
         public string emqx_pass = "DF6C4483BB7327C287@Ki";
         public int local_port = 8765;
+        public bool silent_mode = false;
     }
 
     public class DossierInfo
@@ -397,6 +399,85 @@ namespace AutoTicket.NativeAgent
             Console.OutputEncoding = Encoding.UTF8;
             Console.Title = "AutoTicket Enterprise v2 - Kiosk Native Agent";
 
+            // 1. Check command line for auto-start registration (Windows Boot)
+            if (args != null && args.Length > 0)
+            {
+                string arg0 = args[0].ToLowerInvariant();
+                if (arg0 == "--install-autostart" || arg0 == "-i" || arg0 == "/install")
+                {
+                    try
+                    {
+                        string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                        // 1. Registry Run
+                        try
+                        {
+                            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                            {
+                                if (key != null) key.SetValue("AutoTicketAgent", "\"" + exePath + "\" --silent");
+                            }
+                        }
+                        catch { }
+
+                        // 2. Startup Folder VBS
+                        try
+                        {
+                            string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+                            if (Directory.Exists(startupDir))
+                            {
+                                string vbsPath = Path.Combine(startupDir, "AutoTicketAgent.vbs");
+                                string vbsContent = "Set WshShell = CreateObject(\"WScript.Shell\")\r\nWshShell.Run Chr(34) & \"" + exePath.Replace("\\", "\\\\") + "\" & Chr(34) & \" --silent\", 0, False\r\n";
+                                File.WriteAllText(vbsPath, vbsContent, Encoding.ASCII);
+                            }
+                        }
+                        catch { }
+
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine("\n[AutoStart] Đã đăng ký AutoTicketAgent tự khởi động cùng Windows (chạy ngầm) thành công!");
+                        Console.WriteLine("  Đường dẫn thực thi: " + exePath);
+                        Console.WriteLine("  Chế độ: --silent (Không hiện cửa sổ đen)");
+                        Console.ResetColor();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("\n[AutoStart Error] " + ex.Message);
+                        Console.ResetColor();
+                    }
+                    return;
+                }
+                else if (arg0 == "--uninstall-autostart" || arg0 == "-u" || arg0 == "/uninstall")
+                {
+                    try
+                    {
+                        try
+                        {
+                            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                            {
+                                if (key != null && key.GetValue("AutoTicketAgent") != null) key.DeleteValue("AutoTicketAgent");
+                            }
+                        }
+                        catch { }
+
+                        try
+                        {
+                            string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+                            string vbsPath = Path.Combine(startupDir, "AutoTicketAgent.vbs");
+                            if (File.Exists(vbsPath)) File.Delete(vbsPath);
+                        }
+                        catch { }
+
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine("\n[AutoStart] Đã gỡ bỏ đăng ký tự khởi động cùng Windows.");
+                        Console.ResetColor();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("\n[AutoStart Error] " + ex.Message);
+                    }
+                    return;
+                }
+            }
+
             // CRITICAL: Force Windows .NET to use TLS 1.2 / TLS 1.3 (Required for EMQX Cloud)
             try
             {
@@ -408,28 +489,68 @@ namespace AutoTicket.NativeAgent
             }
             catch { }
 
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("==================================================================");
-            Console.WriteLine("   AutoTicket Enterprise v2 - Standalone Native Windows Agent    ");
-            Console.WriteLine("   Zero Dependencies: No Node.js / No .NET SDK / Native winspool  ");
-            Console.WriteLine("   Security Protocol : TLS 1.2 / TLS 1.3 Enabled                 ");
-            Console.WriteLine("   Security Algorithm: Active Ephemeral Session & Single-Use Lock ");
-            Console.WriteLine("==================================================================");
-            Console.ResetColor();
-
             LoadConfig();
+
+            // 2. Determine Silent Mode (Hide Console Window for Seamless Kiosk Experience)
+            bool isSilent = _config.silent_mode;
+            if (args != null)
+            {
+                foreach (var a in args)
+                {
+                    string low = a.ToLowerInvariant();
+                    if (low == "--silent" || low == "-s" || low == "--background" || low == "-b" || low == "/silent")
+                    {
+                        isSilent = true;
+                        break;
+                    }
+                    else if (low == "--show" || low == "-v" || low == "/show")
+                    {
+                        isSilent = false;
+                        break;
+                    }
+                }
+            }
+
+            if (isSilent)
+            {
+                try
+                {
+                    IntPtr hWnd = GetConsoleWindow();
+                    if (hWnd != IntPtr.Zero)
+                    {
+                        ShowWindow(hWnd, SW_HIDE);
+                    }
+                }
+                catch { }
+            }
+
+            if (!isSilent)
+            {
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine("==================================================================");
+                Console.WriteLine("   AutoTicket Enterprise v2 - Standalone Native Windows Agent    ");
+                Console.WriteLine("   Zero Dependencies: No Node.js / No .NET SDK / Native winspool  ");
+                Console.WriteLine("   Security Protocol : TLS 1.2 / TLS 1.3 Enabled                 ");
+                Console.WriteLine("   Security Algorithm: Active Ephemeral Session & Single-Use Lock ");
+                Console.WriteLine("==================================================================");
+                Console.ResetColor();
+            }
+
             InitPrintedHistory();
 
             // Sẵn sàng ở chế độ Standby: Không nạp dữ liệu giả lập, chờ công dân chọn hồ sơ thực tế
             _activeDossier = null;
             _securityGuard.ClearSession();
 
-            Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
-            Console.WriteLine("  Cơ quan     : " + _config.agency);
-            Console.WriteLine("  Máy in USB  : " + _config.printer_name);
-            Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + " (Ports: " + _config.emqx_port + " WSS / 8883 TLS)");
-            Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/");
-            Console.WriteLine("  [Bấm phím 'P' hoặc 'T' trên bàn phím bất cứ lúc nào để in thử trực tiếp]\n");
+            if (!isSilent)
+            {
+                Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
+                Console.WriteLine("  Cơ quan     : " + _config.agency);
+                Console.WriteLine("  Máy in USB  : " + _config.printer_name);
+                Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + " (Ports: " + _config.emqx_port + " WSS / 8883 TLS)");
+                Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/");
+                Console.WriteLine("  [Bấm phím 'P' hoặc 'T' trên bàn phím bất cứ lúc nào để in thử trực tiếp]\n");
+            }
 
             // Check command line for instant test print
             if (args != null && args.Length > 0 && (args[0] == "--test-print" || args[0] == "-t"))
@@ -492,6 +613,7 @@ namespace AutoTicket.NativeAgent
                         if (dict.ContainsKey("station_name")) _config.station_name = dict["station_name"].ToString();
                         if (dict.ContainsKey("printer_name")) _config.printer_name = dict["printer_name"].ToString();
                         if (dict.ContainsKey("secret_key")) _config.secret_key = dict["secret_key"].ToString();
+                        if (dict.ContainsKey("silent_mode")) _config.silent_mode = Convert.ToBoolean(dict["silent_mode"]);
                         if (dict.ContainsKey("emqx"))
                         {
                             var emqx = dict["emqx"] as Dictionary<string, object>;
@@ -838,6 +960,15 @@ namespace AutoTicket.NativeAgent
         // ========================================================
         // NATIVE WINDOW SCRAPER (UI AUTOMATION FOR BROWSERWINDOW)
         // ========================================================
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetConsoleWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        private const int SW_HIDE = 0;
+        private const int SW_SHOW = 5;
+
         [DllImport("user32.dll")]
         private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);

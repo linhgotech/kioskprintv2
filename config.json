@@ -10,5 +10,6 @@
     "user": "kiosk_backend_user",
     "pass": "DF6C4483BB7327C287@Ki"
   },
-  "local_ws_port": 8765
+  "local_port": 8765,
+  "silent_mode": false
 }
