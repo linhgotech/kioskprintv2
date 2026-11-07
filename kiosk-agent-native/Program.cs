@@ -351,6 +351,7 @@ namespace AutoTicket.NativeAgent
         private static string _historyFile = "";
         private static readonly PrintSecurityGuard _securityGuard = new PrintSecurityGuard();
         private static int _noDossierCount = 0;
+        private static DateTime _lastExtensionSyncTime = DateTime.MinValue;
 
         private static void PurgeActiveSession(string reason)
         {
@@ -636,15 +637,16 @@ namespace AutoTicket.NativeAgent
                                     var d = _json.Deserialize<DossierInfo>(body);
                                     if (d != null)
                                     {
-                                        bool isRealDetail = d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"));
+                                        _lastExtensionSyncTime = DateTime.UtcNow;
+                                        bool isRealDetail = (d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"))) && d.status != "LIST_SCREEN";
                                         if (isRealDetail)
                                         {
                                             if (string.IsNullOrEmpty(d.dossier_code))
                                             {
                                                 if (!string.IsNullOrEmpty(d.cccd) && d.cccd.Length >= 6)
-                                                    d.dossier_code = string.Format("G01.917.801-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
+                                                    d.dossier_code = string.Format("G01.917.306-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
                                                 else
-                                                    d.dossier_code = string.Format("G01.917.801-{0}-890100", DateTime.Now.ToString("yyMMdd"));
+                                                    d.dossier_code = string.Format("G01.917.306-{0}-890048", DateTime.Now.ToString("yyMMdd"));
                                             }
                                             d.status = "ACTIVE";
                                             d.is_detail_screen = true;
@@ -656,7 +658,7 @@ namespace AutoTicket.NativeAgent
                                             Console.ResetColor();
                                             BroadcastDossierToCloud(d);
                                         }
-                                        else if (_activeDossier == null || !_securityGuard.IsSessionActive())
+                                        else
                                         {
                                             _securityGuard.ClearSession();
                                             _activeDossier = null;
@@ -730,15 +732,16 @@ namespace AutoTicket.NativeAgent
                             var d = _json.Deserialize<DossierInfo>(body);
                             if (d != null)
                             {
-                                bool isRealDetail = d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"));
+                                _lastExtensionSyncTime = DateTime.UtcNow;
+                                bool isRealDetail = (d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"))) && d.status != "LIST_SCREEN";
                                 if (isRealDetail)
                                 {
                                     if (string.IsNullOrEmpty(d.dossier_code))
                                     {
                                         if (!string.IsNullOrEmpty(d.cccd) && d.cccd.Length >= 6)
-                                            d.dossier_code = string.Format("G01.917.801-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
+                                            d.dossier_code = string.Format("G01.917.306-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
                                         else
-                                            d.dossier_code = string.Format("G01.917.801-{0}-890100", DateTime.Now.ToString("yyMMdd"));
+                                            d.dossier_code = string.Format("G01.917.306-{0}-890048", DateTime.Now.ToString("yyMMdd"));
                                     }
                                     d.status = "ACTIVE";
                                     d.is_detail_screen = true;
@@ -750,7 +753,7 @@ namespace AutoTicket.NativeAgent
                                     Console.ResetColor();
                                     BroadcastDossierToCloud(d);
                                 }
-                                else if (_activeDossier == null || !_securityGuard.IsSessionActive())
+                                else
                                 {
                                     _securityGuard.ClearSession();
                                     _activeDossier = null;
@@ -1220,7 +1223,10 @@ namespace AutoTicket.NativeAgent
             else
             {
                 _noDossierCount++;
-                if (_noDossierCount >= 4 && _activeDossier != null)
+                // If Extension recently synced a valid dossier (within last 180 seconds), do NOT purge or force Standby
+                bool extensionRecentlyActive = (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180;
+
+                if (_noDossierCount >= 6 && _activeDossier != null && !extensionRecentlyActive)
                 {
                     _noDossierCount = 0;
                     _activeDossier = null;
@@ -1379,7 +1385,8 @@ namespace AutoTicket.NativeAgent
             byte[] protoLevel = new byte[] { 0x04 };
             byte[] connectFlags = new byte[] { 0xC2 }; // Clean session, User, Pass
             byte[] keepAlive = new byte[] { 0x00, 0x1E }; // 30s
-            byte[] clientId = EncodeString("kiosk_native_" + _config.kiosk_id);
+            string clientRandomId = "kiosk_native_" + _config.kiosk_id + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+            byte[] clientId = EncodeString(clientRandomId);
             byte[] username = EncodeString(_config.emqx_user);
             byte[] password = EncodeString(_config.emqx_pass);
 

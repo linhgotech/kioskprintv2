@@ -111,10 +111,25 @@
   // 2. SCREEN DETECTION: HÌNH 1 (LIST) vs HÌNH 2 (DETAIL)
   // ========================================================
   function isDetailScreen() {
+    const url = (window.location.href || '').toLowerCase();
+
+    // 1. URL Pattern Matching (Instant, Synchronous & 100% Reliable):
+    // Detail screen URLs:
+    // e.g. https://dichvucong.dancuquocgia.gov.vn/portal/p/home/dvc-CCCD-cap-doi-hoac-cap-lai.html?TT=CAP_DOI&id=148075812&type=view
+    // or dvc-*.html, or type=view, or containing 'cap-doi', 'tam-tru', 'thuong-tru', or having ?id= (where id is a numeric ID)
+    if (url.includes('dvc-') ||
+        url.includes('type=view') ||
+        url.includes('cap-doi') ||
+        url.includes('tam-tru') ||
+        url.includes('thuong-tru') ||
+        (url.includes('id=') && !url.includes('ho-so.html?csrt='))) {
+      return true;
+    }
+
     const pageText = document.body ? document.body.innerText : '';
     if (!pageText || pageText.length < 50) return false;
 
-    // Các phần định danh màn hình chi tiết hồ sơ (Hình 2)
+    // 2. Các phần định danh màn hình chi tiết hồ sơ (Hình 2)
     const hasDetailSections = pageText.includes('THÔNG TIN NGƯỜI KÊ KHAI') ||
                              pageText.includes('TỜ KHAI THAY ĐỔI THÔNG TIN CƯ TRÚ') ||
                              pageText.includes('THÔNG TIN NGƯỜI CẦN CẤP ĐỔI CĂN CƯỚC') ||
@@ -129,12 +144,17 @@
   }
 
   function isListScreen() {
+    if (isDetailScreen()) return false;
+
+    const url = (window.location.href || '').toLowerCase();
+    if (url.includes('ho-so.html')) return true;
+
     const pageText = document.body ? document.body.innerText : '';
     if (!pageText) return false;
+
     if (pageText.includes('THÔNG TIN NGƯỜI KÊ KHAI') || pageText.includes('CẤP ĐỔI THẺ CĂN CƯỚC') || pageText.includes('Họ, chữ đệm và tên')) {
       return false;
     }
-    if (isDetailScreen()) return false;
 
     const hasListHeading = pageText.includes('Quản lý hồ sơ Dịch vụ công') ||
                            pageText.includes('Kết quả tìm kiếm') ||
@@ -261,6 +281,13 @@
 
     if (foundCode) {
       console.log('%c[AutoTicket Deep Selection] Detected click on dossier block:', 'color: #38bdf8; font-weight: bold;', foundCode, foundProc);
+      try {
+        sessionStorage.setItem('AUTOTICKET_SELECTED_CODE', foundCode);
+        if (foundProc) sessionStorage.setItem('AUTOTICKET_SELECTED_PROC', foundProc);
+        localStorage.setItem('AUTOTICKET_SELECTED_CODE', foundCode);
+        if (foundProc) localStorage.setItem('AUTOTICKET_SELECTED_PROC', foundProc);
+        localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
+      } catch (err) {}
       selectAndDispatchDossier(foundCode, foundProc);
     }
   }
@@ -319,6 +346,13 @@
               const rowText = rowContainer.innerText || '';
               const procM = rowText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
               const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
+              try {
+                sessionStorage.setItem('AUTOTICKET_SELECTED_CODE', code);
+                sessionStorage.setItem('AUTOTICKET_SELECTED_PROC', proc);
+                localStorage.setItem('AUTOTICKET_SELECTED_CODE', code);
+                localStorage.setItem('AUTOTICKET_SELECTED_PROC', proc);
+                localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
+              } catch (err) {}
               selectAndDispatchDossier(code, proc);
             };
 
@@ -378,13 +412,31 @@
       // Step A: Find Dossier Code
       let dossierCode = activeSelectedDossier ? activeSelectedDossier.dossier_code : null;
 
+      // Strategy A0: Check localStorage / sessionStorage from recent selection on Hình 1
+      if (!dossierCode) {
+        try {
+          const sCode = sessionStorage.getItem('AUTOTICKET_SELECTED_CODE') || localStorage.getItem('AUTOTICKET_SELECTED_CODE');
+          const sTime = parseInt(localStorage.getItem('AUTOTICKET_SELECTED_TIME') || '0', 10);
+          if (sCode && (Date.now() - sTime < 300000)) {
+            dossierCode = sCode;
+          }
+        } catch (e) {}
+      }
+
       if (!dossierCode) {
         try {
           dossierCode = sessionStorage.getItem('AUTOTICKET_ACTIVE_CODE');
         } catch (e) {}
       }
 
-      // Strategy A1: Headings & text
+      // Strategy A1: Check URL parameters for dossier id (e.g. ?TT=CAP_DOI&id=148075812&type=view)
+      let portalId = null;
+      try {
+        const uParams = new URLSearchParams(window.location.search);
+        portalId = uParams.get('id');
+      } catch (e) {}
+
+      // Strategy A2: Headings & text
       if (!dossierCode) {
         const headings = document.querySelectorAll('h1, h2, h3, h4, .title, .dossier-code, [class*="code"], [id*="code"], strong, b');
         for (const el of headings) {
@@ -397,7 +449,7 @@
         }
       }
 
-      // Strategy A2: Body text
+      // Strategy A3: Body text
       if (!dossierCode) {
         const bodyMatch = pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
         if (bodyMatch) {
@@ -405,7 +457,7 @@
         }
       }
 
-      // Strategy A3: Check all inputs & attributes
+      // Strategy A4: Check all inputs & attributes
       if (!dossierCode) {
         const inputs = document.querySelectorAll('input, select, textarea, [data-code]');
         for (const input of inputs) {
@@ -425,16 +477,22 @@
       let agency = '';
       let procedure = activeSelectedDossier ? activeSelectedDossier.procedure : '';
 
-      const allInputs = Array.from(document.querySelectorAll('input, select, textarea'));
+      if (!procedure) {
+        try {
+          procedure = sessionStorage.getItem('AUTOTICKET_SELECTED_PROC') || localStorage.getItem('AUTOTICKET_SELECTED_PROC');
+        } catch (e) {}
+      }
+
+      const allInputs = Array.from(document.querySelectorAll('input, select, textarea, [role="textbox"], .form-control, div[class*="value"], span[class*="value"]'));
 
       for (const el of allInputs) {
-        const val = (el.value || '').trim();
+        const val = (el.value || el.getAttribute('value') || el.defaultValue || el.innerText || el.textContent || '').trim();
         if (!val) continue;
 
         let context = '';
         if (el.id) {
           const lbl = document.querySelector(`label[for="${el.id}"]`);
-          if (lbl) context += ' ' + lbl.innerText;
+          if (lbl) context += ' ' + (lbl.innerText || lbl.textContent || '');
         }
 
         let parent = el.parentElement;
@@ -442,7 +500,7 @@
         while (parent && depth < 3) {
           const clone = parent.cloneNode(true);
           clone.querySelectorAll('input, select, textarea').forEach(i => i.remove());
-          context += ' ' + (clone.innerText || '');
+          context += ' ' + (clone.innerText || clone.textContent || '');
           parent = parent.parentElement;
           depth++;
         }
@@ -452,7 +510,7 @@
 
         // --- MATCH CITIZEN NAME ---
         if (!citizenName) {
-          const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('họ, chữ đệm') || context.includes('người nộp') || context.includes('người kê khai');
+          const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('họ, chữ đệm') || context.includes('chữ đệm') || context.includes('người nộp') || context.includes('người kê khai');
           const isNotHouseholdHead = !context.includes('chủ hộ') && !context.includes('cha') && !context.includes('mẹ') && !context.includes('vợ') && !context.includes('chồng');
           
           if (isNameLabel && isNotHouseholdHead) {
@@ -526,7 +584,12 @@
         }
       }
 
-      // If we don't have dossierCode yet, check if we have any active selection
+      // If we don't have dossierCode yet, construct from portalId or CCCD
+      if (!dossierCode && portalId) {
+        const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+        dossierCode = `G01.917.306-${nowStr}-${portalId.slice(-6)}`;
+      }
+
       if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code) {
         dossierCode = activeSelectedDossier.dossier_code;
       }
@@ -534,10 +597,10 @@
       if (!dossierCode) {
         if (cccd && cccd.length >= 6) {
           const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-          dossierCode = `G01.917.801-${nowStr}-${cccd.slice(-6)}`;
+          dossierCode = `G01.917.306-${nowStr}-${cccd.slice(-6)}`;
         } else {
           const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-          dossierCode = `G01.917.801-${nowStr}-890100`;
+          dossierCode = `G01.917.306-${nowStr}-890048`;
         }
       }
 
@@ -638,10 +701,25 @@
     console.log('[AutoTicket] Executing return to List Screen (Hình 1)...');
     updateHudDisplay(currentDossier, 'RETURNING');
 
-    // Strategy 1: Find button containing "Quay lại" (Hình 2 góc dưới bên trái)
-    const buttons = Array.from(document.querySelectorAll('button, a, .btn, [role="button"]'));
+    // Clear active selection in storage so it returns to clean standby list mode
+    try {
+      sessionStorage.removeItem('AUTOTICKET_SELECTED_CODE');
+      sessionStorage.removeItem('AUTOTICKET_SELECTED_PROC');
+      sessionStorage.removeItem('AUTOTICKET_SELECTED_NAME');
+      sessionStorage.removeItem('AUTOTICKET_ACTIVE_CODE');
+      sessionStorage.removeItem('AUTOTICKET_ACTIVE_PROC');
+      sessionStorage.removeItem('AUTOTICKET_ACTIVE_NAME');
+      localStorage.removeItem('AUTOTICKET_SELECTED_CODE');
+      localStorage.removeItem('AUTOTICKET_SELECTED_PROC');
+      localStorage.removeItem('AUTOTICKET_SELECTED_NAME');
+      localStorage.removeItem('AUTOTICKET_SELECTED_TIME');
+      activeSelectedDossier = null;
+    } catch (e) {}
+
+    // Strategy 1: Find button containing "Quay lại" (Hình 2 góc dưới bên trái: <- Quay lại)
+    const buttons = Array.from(document.querySelectorAll('button, a, .btn, [role="button"], input[type="button"]'));
     const backBtn = buttons.find(b => {
-      const txt = (b.innerText || b.textContent || '').trim().toLowerCase();
+      const txt = (b.innerText || b.textContent || b.value || '').trim().toLowerCase();
       return txt.includes('quay lại') || txt.includes('quay lai') || txt.includes('trở lại') || txt.includes('tro lai');
     });
 

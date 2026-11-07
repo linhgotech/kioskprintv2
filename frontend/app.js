@@ -406,12 +406,12 @@
             citizen_name: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
             cccd: '',
             phone: '',
-            agency: data.agency || 'Công an Phường Ninh Kiều',
+            agency: data.agency || 'Công an Tp. Cần Thơ',
             is_detail_screen: false,
             ready_to_print: false,
             status: 'LIST_SCREEN'
           });
-        } else if (data && data.dossier_code) {
+        } else if (data && (data.dossier_code || data.cccd || data.citizen_name)) {
           console.log('[MQTT IN] Active Ephemeral Session Synchronized:', data.dossier_code, 'Token:', data.session_token);
           renderDossierSession(data);
         } else {
@@ -444,16 +444,44 @@
   }
 
   function renderDossierSession(dossier) {
+    if (!dossier) {
+      clearDossierSession();
+      return;
+    }
+
+    // Determine if this is a Standby / List Screen message (Hình 1)
+    const isListMode = (dossier.status === 'LIST_SCREEN') ||
+                       (dossier.citizen_name && dossier.citizen_name.includes('Vui lòng chọn')) ||
+                       (!dossier.dossier_code && !dossier.cccd);
+
+    if (isListMode) {
+      state.currentDossier = dossier;
+      state.sessionToken = '';
+      el.sessionDossierCode.innerText = 'Chờ chọn hồ sơ...';
+      el.sessionCitizenName.innerText = 'Vui lòng chọn hồ sơ trên màn hình Kiosk';
+      el.sessionCitizenCccd.innerText = '---';
+      el.sessionCitizenPhone.innerText = '---';
+      const procEl = document.getElementById('sessionProcedureText');
+      if (procEl) procEl.innerText = dossier.procedure || 'Quản lý hồ sơ DVC';
+      el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
+
+      el.btnPrintTicket.disabled = true;
+      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
+      el.btnPrintLabel.innerText = 'VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK';
+      return;
+    }
+
+    // DETAIL SCREEN (HÌNH 2) - FULL DOSSIER DATA ACTIVE
     state.currentDossier = dossier;
     state.sessionToken = dossier.session_token || '';
 
     el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa chọn hồ sơ';
-    el.sessionCitizenName.innerText = dossier.citizen_name || 'Vui lòng chọn hồ sơ trên Kiosk';
+    el.sessionCitizenName.innerText = dossier.citizen_name || 'Công dân';
 
     // Procedure
     const procEl = document.getElementById('sessionProcedureText');
     if (procEl) {
-      procEl.innerText = dossier.procedure || 'Thủ tục Dịch vụ công';
+      procEl.innerText = dossier.procedure || 'Cấp đổi thẻ căn cước công dân';
     }
 
     // Mask CCCD (keep first 6 and last 2)
@@ -464,29 +492,18 @@
     const phone = dossier.phone || '';
     el.sessionCitizenPhone.innerText = phone.length >= 10 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : (phone || '---');
 
-    el.sessionAgencyText.innerText = dossier.agency || 'Công an Phường Ninh Kiều';
+    el.sessionAgencyText.innerText = dossier.agency || 'Công an Tp. Cần Thơ';
     el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
 
-    // Requirement 2: Button in chỉ có hiệu lực khi trạm Kiosk đang ở màn hình chi tiết hồ sơ đó & đã đồng bộ đủ trường
-    const isDetailScreen = dossier.is_detail_screen === true || dossier.status === 'ACTIVE' || dossier.status === 'DETAIL_SCREEN';
-    const isReadyToPrint = dossier.ready_to_print === true || dossier.is_detail_screen === true;
+    // Button activation:
     const isPrinted = dossier.is_printed === true;
-    const isStatusActive = dossier.status === 'ACTIVE' || dossier.status === 'DETAIL_SCREEN' || (!dossier.status && isReadyToPrint);
 
     if (isPrinted) {
       el.btnPrintTicket.disabled = true;
       el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (HOÀN TẤT)';
-    } else if (!isDetailScreen || !isReadyToPrint || !isStatusActive || !dossier.dossier_code) {
-      el.btnPrintTicket.disabled = true;
-      el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
-      el.btnPrintLabel.innerText = 'VUI LÒNG CHỌN HỒ SƠ TRÊN KIOSK';
-      el.sessionDossierCode.innerText = 'Chờ chọn hồ sơ...';
-      el.sessionCitizenName.innerText = 'Vui lòng chọn hồ sơ trên màn hình Kiosk';
-      el.sessionCitizenCccd.innerText = '---';
-      el.sessionCitizenPhone.innerText = '---';
     } else {
-      // ENABLED: Màn hình chi tiết hợp lệ & đủ dữ liệu
+      // SÁNG XANH: Màn hình chi tiết hợp lệ & đã đồng bộ dữ liệu
       el.btnPrintTicket.disabled = false;
       el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
