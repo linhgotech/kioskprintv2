@@ -46,7 +46,7 @@ namespace AutoTicket.NativeAgent
         public long timestamp = 0;
         public string session_token = "";
         public long created_at = 0;
-        public int expires_in = 180;
+        public int expires_in = 60;
         public bool is_printed = false;
         public bool is_detail_screen = true;
         public bool ready_to_print = true;
@@ -115,7 +115,7 @@ namespace AutoTicket.NativeAgent
             {
                 if (string.IsNullOrEmpty(_activeSessionToken) || string.IsNullOrEmpty(_currentProfileCode)) return false;
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                if (now - _sessionCreatedAt > 180) return false;
+                if (now - _sessionCreatedAt > 60) return false;
                 return !_isPrinted;
             }
         }
@@ -158,11 +158,11 @@ namespace AutoTicket.NativeAgent
                     return false;
                 }
 
-                // Kiểm tra thời gian sống của phiên (Timeout 180s = 3 phút)
-                if (now - _sessionCreatedAt > 180)
+                // Kiểm tra thời gian sống của phiên (Timeout 60s)
+                if (now - _sessionCreatedAt > 60)
                 {
                     statusCode = "REJECTED_TIMEOUT";
-                    rejectReason = "Phiên in đã quá hạn (Timeout > 180s). Vui lòng thao tác lại tại trạm Kiosk.";
+                    rejectReason = "Phiên in đã quá hạn (Timeout > 60s). Vui lòng thao tác lại tại trạm Kiosk.";
                     return false;
                 }
 
@@ -929,7 +929,7 @@ namespace AutoTicket.NativeAgent
         {
             // Chỉ nhường quyền khi Extension ĐÃ bóc tách thành công một hồ sơ chi tiết và đang ở trạng thái sẵn sàng in
             if (_activeDossier != null && _activeDossier.is_detail_screen && _activeDossier.ready_to_print &&
-                (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180)
+                (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 60)
             {
                 return;
             }
@@ -1275,28 +1275,14 @@ namespace AutoTicket.NativeAgent
                         {
                             foundCode = _lastSelectedDossierCode;
                         }
-                        else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
+                        else if (!string.IsNullOrEmpty(foundCode) && foundCode.StartsWith("G01."))
                         {
-                            foundCode = _lastCleanDossierCode;
+                            // Mã được tìm thấy trực tiếp trên form/title của cửa sổ hiện tại
                         }
-                        else if (string.IsNullOrEmpty(foundCode) || !foundCode.StartsWith("G01."))
+                        else
                         {
-                            // 2. Mã thu hoạch trên cùng từ danh sách kết quả tìm kiếm
-                            if (!string.IsNullOrEmpty(_harvestedTopDossierCode) && _harvestedTopDossierCode.StartsWith("G01."))
-                            {
-                                foundCode = _harvestedTopDossierCode;
-                            }
-                            // 3. Mã đầu tiên trong danh sách các mã thực tế thu hoạch được
-                            else
-                            {
-                                lock (_harvestLock)
-                                {
-                                    if (_harvestedCodes.Count > 0 && _harvestedCodes[0].StartsWith("G01."))
-                                    {
-                                        foundCode = _harvestedCodes[0];
-                                    }
-                                }
-                            }
+                            // TUYỆT ĐỐI KHÔNG tự động lấy mã đầu danh sách khi công dân chưa bấm chọn hồ sơ này
+                            foundCode = null;
                         }
 
                         // TUYỆT ĐỐI KHÔNG TỰ SINH MÃ GIẢ: Chỉ phát sinh phiên in khi mã là mã thật bắt đầu bằng G01.
@@ -1322,7 +1308,7 @@ namespace AutoTicket.NativeAgent
                                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                                     session_token = newToken,
                                     created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                                    expires_in = 180,
+                                    expires_in = 60,
                                     is_printed = false,
                                     is_detail_screen = true,
                                     ready_to_print = true,
@@ -1342,7 +1328,7 @@ namespace AutoTicket.NativeAgent
                                 Console.WriteLine("  Cơ quan       : " + d.agency);
                                 Console.WriteLine("  Thủ tục       : " + d.procedure);
                                 Console.WriteLine("  Session Token : " + d.session_token);
-                                Console.WriteLine("  Expires In    : 180s (Single-Use Locked)");
+                                Console.WriteLine("  Expires In    : 60s (Single-Use Locked)");
                                 Console.WriteLine("==================================================================\n");
                                 Console.ResetColor();
 
@@ -1361,8 +1347,8 @@ namespace AutoTicket.NativeAgent
             else
             {
                 _noDossierCount++;
-                // If Extension recently synced a valid dossier (within last 180 seconds), do NOT purge or force Standby
-                bool extensionRecentlyActive = (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180;
+                // If Extension recently synced a valid dossier (within last 60 seconds), do NOT purge or force Standby
+                bool extensionRecentlyActive = (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 60;
 
                 if (_noDossierCount >= 6 && _activeDossier != null && !extensionRecentlyActive)
                 {
@@ -1714,6 +1700,14 @@ namespace AutoTicket.NativeAgent
 
         private static void BroadcastStandbyToCloud()
         {
+            _activeDossier = null;
+            _lastSelectedDossierCode = "";
+            _lastCleanDossierCode = "";
+            _harvestedTopDossierCode = "";
+            lock (_harvestLock)
+            {
+                _harvestedCodes.Clear();
+            }
             Task.Run(async () => await BroadcastStandbyToCloudAsync());
         }
 

@@ -13,7 +13,7 @@
   // --- Configuration ---
   const cfg = window.AUTOTICKET_CONFIG || {};
   const EMQX_CFG = cfg.EMQX || {};
-  const TIMEOUTS = cfg.TIMEOUTS || { CAMERA_INACTIVITY_SEC: 60, SESSION_INACTIVITY_SEC: 180, QR_SLIDING_WINDOW_SEC: 180 };
+  const TIMEOUTS = cfg.TIMEOUTS || { CAMERA_INACTIVITY_SEC: 60, SESSION_INACTIVITY_SEC: 60, QR_SLIDING_WINDOW_SEC: 60 };
 
   const EMQX_HOST = localStorage.getItem('AUTOTICKET_EMQX_HOST') || EMQX_CFG.HOST || 'y79b12d1.ala.eu-central-1.emqxsl.com';
   const EMQX_PORT = EMQX_CFG.PORT || 8084;
@@ -34,8 +34,9 @@
     html5QrScanner: null,
     camCountdownVal: 60,
     camTimer: null,
-    sessionCountdownVal: 180,
+    sessionCountdownVal: 60,
     sessionTimer: null,
+    lastSessionToken: null,
     kioskId: null,
     ts: null,
     nonce: null,
@@ -515,9 +516,12 @@
       el.btnPrintTicket.disabled = false;
       el.btnPrintTicket.classList.remove('opacity-60', 'cursor-not-allowed');
       el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
-      if (dossier.expires_in) {
-        state.sessionCountdownVal = dossier.expires_in;
-        el.sessionCountdown.innerText = state.sessionCountdownVal;
+
+      // Khởi tạo đếm ngược 60s duy nhất 1 lần khi phiên mới bắt đầu (không bị nhảy số tăng lên khi nhận MQTT lặp)
+      const currentToken = dossier.session_token || dossier.dossier_code;
+      if (currentToken && currentToken !== state.lastSessionToken) {
+        state.lastSessionToken = currentToken;
+        startSessionCountdown();
       }
     }
 
@@ -635,7 +639,7 @@
       el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
     } else if (response.status === 'REJECTED_TIMEOUT') {
       triggerHaptic([80, 50, 80]);
-      alert('Phiên in đã hết hạn (> 180s). Vui lòng thao tác lại trên màn hình Kiosk.');
+      alert('Phiên in đã hết hạn (> 60s). Vui lòng thao tác lại trên màn hình Kiosk.');
       el.btnPrintTicket.disabled = true;
       el.btnPrintLabel.innerText = 'PHIÊN HẾT HẠN';
     } else if (response.status === 'REJECTED_SCREEN_MISMATCH') {
