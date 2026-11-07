@@ -301,7 +301,7 @@
     el.sessionCitizenName.innerText = 'Đang chờ bóc tách hồ sơ...';
     el.sessionCitizenCccd.innerText = '---';
     el.sessionCitizenPhone.innerText = '---';
-    el.sessionAgencyText.innerText = 'Bộ phận Tiếp nhận & Trả kết quả';
+    if (el.sessionAgencyText) el.sessionAgencyText.innerText = 'Bộ phận Tiếp nhận & Trả kết quả';
     el.sessionDetectTime.innerText = '--:--:--';
     el.btnPrintTicket.disabled = true;
     el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
@@ -500,7 +500,7 @@
     const phone = dossier.phone || '';
     el.sessionCitizenPhone.innerText = phone.length >= 10 ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : (phone || '---');
 
-    el.sessionAgencyText.innerText = dossier.agency || 'Công an Tp. Cần Thơ';
+    if (el.sessionAgencyText) el.sessionAgencyText.innerText = dossier.agency || 'Công an Tp. Cần Thơ';
     el.sessionDetectTime.innerText = new Date(dossier.timestamp || Date.now()).toLocaleTimeString('vi-VN');
 
     // Button activation:

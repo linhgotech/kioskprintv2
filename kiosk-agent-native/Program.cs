@@ -363,6 +363,11 @@ namespace AutoTicket.NativeAgent
                 _lastCleanCitizenName = "";
                 _lastSelectedDossierCode = "";
                 _activeDossier = null;
+                lock (_harvestLock)
+                {
+                    _harvestedTopDossierCode = "";
+                    _harvestedCodes.Clear();
+                }
 
                 var emptySession = new Dictionary<string, object>
                 {
@@ -864,9 +869,45 @@ namespace AutoTicket.NativeAgent
         private static readonly List<string> _harvestedCodes = new List<string>();
         private static readonly object _harvestLock = new object();
 
+        private static void OnFocusChanged(object sender, AutomationFocusChangedEventArgs e)
+        {
+            try
+            {
+                var el = sender as AutomationElement;
+                if (el == null) return;
+                var cur = el;
+                int depth = 0;
+                while (cur != null && depth < 6)
+                {
+                    string name = "";
+                    try { name = cur.Current.Name ?? ""; } catch { }
+                    var m = _regexDossier.Match(name);
+                    if (m.Success && m.Value.StartsWith("G01."))
+                    {
+                        string code = m.Value.ToUpper();
+                        _lastSelectedDossierCode = code;
+                        _lastCleanDossierCode = code;
+                        Console.ForegroundColor = ConsoleColor.Cyan;
+                        Console.WriteLine("[UIA Focus Tracker] Công dân đã bấm chọn hồ sơ: " + code);
+                        Console.ResetColor();
+                        break;
+                    }
+                    cur = TreeWalker.RawViewWalker.GetParent(cur);
+                    depth++;
+                }
+            }
+            catch { }
+        }
+
         private static void StartNativeWindowScraperLoop()
         {
             Console.WriteLine("[Window Monitor] Native BrowserWindow UI Automation Monitor Started.\n");
+            try
+            {
+                Automation.AddAutomationFocusChangedEventHandler(OnFocusChanged);
+            }
+            catch { }
+
             while (true)
             {
                 try
@@ -1224,34 +1265,24 @@ namespace AutoTicket.NativeAgent
                             else if (foundCode.Contains("_")) foundCode = foundCode.Split('_')[0];
                         }
 
-                        // Nếu trên form chi tiết không hiển thị chữ mã G01...:
-                        // Sử dụng cơ chế truy xuất thông minh từ các nguồn dữ liệu THỰC TẾ của công dân:
-                        if (string.IsNullOrEmpty(foundCode) || !foundCode.StartsWith("G01."))
+                        // ƯU TIÊN SỐ 1: Mã hồ sơ do công dân vừa bấm chọn trực tiếp trên Kiosk hoặc Extension thông báo
+                        if (!string.IsNullOrEmpty(_lastSelectedDossierCode) && _lastSelectedDossierCode.StartsWith("G01."))
                         {
-                            // 1. Mã do công dân vừa bấm chọn từ danh sách hoặc do Extension thông báo
-                            if (!string.IsNullOrEmpty(_lastSelectedDossierCode) && _lastSelectedDossierCode.StartsWith("G01."))
+                            foundCode = _lastSelectedDossierCode;
+                        }
+                        else if (string.IsNullOrEmpty(foundCode) || !foundCode.StartsWith("G01."))
+                        {
+                            // Nếu trên form chi tiết không có mã và chưa có click cụ thể:
+                            // CHỈ cho phép gán mã tự động nếu công dân có ĐÚNG 1 bộ hồ sơ duy nhất trong danh sách
+                            lock (_harvestLock)
                             {
-                                foundCode = _lastSelectedDossierCode;
-                            }
-                            // 2. Mã hồ sơ trên cùng (mới nhất) thu hoạch được từ trang danh sách kết quả tìm kiếm
-                            else if (!string.IsNullOrEmpty(_harvestedTopDossierCode) && _harvestedTopDossierCode.StartsWith("G01."))
-                            {
-                                foundCode = _harvestedTopDossierCode;
-                            }
-                            // 3. Mã sạch đã lưu trong phiên trước
-                            else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
-                            {
-                                foundCode = _lastCleanDossierCode;
-                            }
-                            // 4. Mã đầu tiên trong danh sách các mã thực tế thu hoạch được
-                            else
-                            {
-                                lock (_harvestLock)
+                                if (_harvestedCodes.Count == 1 && _harvestedCodes[0].StartsWith("G01."))
                                 {
-                                    if (_harvestedCodes.Count > 0 && _harvestedCodes[0].StartsWith("G01."))
-                                    {
-                                        foundCode = _harvestedCodes[0];
-                                    }
+                                    foundCode = _harvestedCodes[0];
+                                }
+                                else if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
+                                {
+                                    foundCode = _lastCleanDossierCode;
                                 }
                             }
                         }
