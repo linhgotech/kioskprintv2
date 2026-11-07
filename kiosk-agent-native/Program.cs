@@ -359,6 +359,8 @@ namespace AutoTicket.NativeAgent
             {
                 _securityGuard.ClearSession();
                 _lastScrapedCode = "";
+                _lastCleanDossierCode = "";
+                _lastCleanCitizenName = "";
                 _activeDossier = null;
 
                 var emptySession = new Dictionary<string, object>
@@ -638,16 +640,23 @@ namespace AutoTicket.NativeAgent
                                     if (d != null)
                                     {
                                         _lastExtensionSyncTime = DateTime.UtcNow;
-                                        bool isRealDetail = (d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"))) && d.status != "LIST_SCREEN";
+
+                                        // BẢO VỆ CHẶT CHẼ: Chỉ kích hoạt phiên in khi thỏa mãn toàn bộ:
+                                        // 1. Đang ở màn hình chi tiết hồ sơ (is_detail_screen == true)
+                                        // 2. Trạng thái ACTIVE và ready_to_print == true
+                                        // 3. Có mã hồ sơ hợp lệ (không rỗng)
+                                        // 4. Có họ tên công dân
+                                        bool isRealDetail = d.is_detail_screen && d.ready_to_print && d.status == "ACTIVE" &&
+                                                            !string.IsNullOrEmpty(d.dossier_code) &&
+                                                            (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"));
+
                                         if (isRealDetail)
                                         {
-                                            if (string.IsNullOrEmpty(d.dossier_code))
-                                            {
-                                                if (!string.IsNullOrEmpty(d.cccd) && d.cccd.Length >= 6)
-                                                    d.dossier_code = string.Format("G01.917.306-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
-                                                else
-                                                    d.dossier_code = string.Format("G01.917.306-{0}-890048", DateTime.Now.ToString("yyMMdd"));
-                                            }
+                                            // Chuẩn hóa tuyệt đối mã hồ sơ, loại bỏ sạch mọi chuỗi nối tên nếu có
+                                            var mCode = _regexDossier.Match(d.dossier_code);
+                                            if (mCode.Success) d.dossier_code = mCode.Value.ToUpper();
+                                            else if (d.dossier_code.Contains("_")) d.dossier_code = d.dossier_code.Split('_')[0];
+
                                             d.status = "ACTIVE";
                                             d.is_detail_screen = true;
                                             d.ready_to_print = true;
@@ -733,16 +742,23 @@ namespace AutoTicket.NativeAgent
                             if (d != null)
                             {
                                 _lastExtensionSyncTime = DateTime.UtcNow;
-                                bool isRealDetail = (d.is_detail_screen || (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"))) && d.status != "LIST_SCREEN";
+
+                                // BẢO VỆ CHẶT CHẼ: Chỉ kích hoạt phiên in khi thỏa mãn toàn bộ:
+                                // 1. Đang ở màn hình chi tiết hồ sơ (is_detail_screen == true)
+                                // 2. Trạng thái ACTIVE và ready_to_print == true
+                                // 3. Có mã hồ sơ hợp lệ (không rỗng)
+                                // 4. Có họ tên công dân
+                                bool isRealDetail = d.is_detail_screen && d.ready_to_print && d.status == "ACTIVE" &&
+                                                    !string.IsNullOrEmpty(d.dossier_code) &&
+                                                    (!string.IsNullOrEmpty(d.citizen_name) && !d.citizen_name.Contains("Vui lòng chọn"));
+
                                 if (isRealDetail)
                                 {
-                                    if (string.IsNullOrEmpty(d.dossier_code))
-                                    {
-                                        if (!string.IsNullOrEmpty(d.cccd) && d.cccd.Length >= 6)
-                                            d.dossier_code = string.Format("G01.917.306-{0}-{1}", DateTime.Now.ToString("yyMMdd"), d.cccd.Substring(d.cccd.Length - 6));
-                                        else
-                                            d.dossier_code = string.Format("G01.917.306-{0}-890048", DateTime.Now.ToString("yyMMdd"));
-                                    }
+                                    // Chuẩn hóa tuyệt đối mã hồ sơ, loại bỏ sạch mọi chuỗi nối tên nếu có
+                                    var mCode = _regexDossier.Match(d.dossier_code);
+                                    if (mCode.Success) d.dossier_code = mCode.Value.ToUpper();
+                                    else if (d.dossier_code.Contains("_")) d.dossier_code = d.dossier_code.Split('_')[0];
+
                                     d.status = "ACTIVE";
                                     d.is_detail_screen = true;
                                     d.ready_to_print = true;
@@ -818,6 +834,8 @@ namespace AutoTicket.NativeAgent
         private static readonly Regex _regexCccd = new Regex(@"\b0[0-9]{11}\b");
         private static readonly Regex _regexPhone = new Regex(@"\b0[35789][0-9]{8}\b");
         private static string _lastScrapedCode = "";
+        private static string _lastCleanDossierCode = "";
+        private static string _lastCleanCitizenName = "";
 
         private static void StartNativeWindowScraperLoop()
         {
@@ -835,6 +853,14 @@ namespace AutoTicket.NativeAgent
 
         private static void ScanWindowsForDossier()
         {
+            // Nếu Extension đang hoạt động (giao tiếp trong vòng 180 giây),
+            // Extension là nguồn dữ liệu chính xác duy nhất từ DOM trình duyệt.
+            // UIA Scraper nhường quyền hoàn toàn để không gây xung đột / lặp gửi.
+            if ((DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 180)
+            {
+                return;
+            }
+
             var targetHandles = new List<IntPtr>();
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
@@ -1147,69 +1173,80 @@ namespace AutoTicket.NativeAgent
                         }
                     }
 
-                    // KÍCH HOẠT PHIÊN KHI: Có Họ tên VÀ (có CCCD HOẶC có Mã hồ sơ)
-                    if (!string.IsNullOrEmpty(foundName) && (!string.IsNullOrEmpty(foundCccd) || !string.IsNullOrEmpty(foundCode)))
+                    // UIA FALLBACK (CHỈ CHẠY KHI KHÔNG CÓ EXTENSION):
+                    // BẮT BUỘC: Phải có Họ tên VÀ CCCD (CCCD chỉ xuất hiện trên form chi tiết Hồ sơ, không có trên trang danh sách)
+                    // Tuyệt đối không kích hoạt phiên in trên trang danh sách tìm kiếm
+                    if (!string.IsNullOrEmpty(foundName) && !string.IsNullOrEmpty(foundCccd))
                     {
-                        // Nếu trên màn hình form chi tiết không có in chuỗi mã G01..., tự động sinh mã hồ sơ chuẩn định danh:
+                        // Làm sạch mã hồ sơ nếu tìm thấy
+                        if (!string.IsNullOrEmpty(foundCode))
+                        {
+                            var cleanM = _regexDossier.Match(foundCode);
+                            if (cleanM.Success) foundCode = cleanM.Value.ToUpper();
+                            else if (foundCode.Contains("_")) foundCode = foundCode.Split('_')[0];
+                        }
+
+                        // Nếu trên form chi tiết không có chữ mã G01..., lấy từ mã sạch đã lưu hoặc sinh theo CCCD
                         if (string.IsNullOrEmpty(foundCode))
                         {
-                            if (!string.IsNullOrEmpty(_lastScrapedCode) && _lastScrapedCode.StartsWith("G01."))
+                            if (!string.IsNullOrEmpty(_lastCleanDossierCode) && _lastCleanDossierCode.StartsWith("G01."))
                             {
-                                foundCode = _lastScrapedCode;
+                                foundCode = _lastCleanDossierCode;
                             }
-                            else if (!string.IsNullOrEmpty(foundCccd) && foundCccd.Length >= 6)
+                            else if (foundCccd.Length >= 6)
                             {
                                 foundCode = string.Format("G01.917.801-{0}-{1}", DateTime.Now.ToString("yyMMdd"), foundCccd.Substring(foundCccd.Length - 6));
                             }
-                            else
-                            {
-                                foundCode = string.Format("G01.917.801-{0}-890100", DateTime.Now.ToString("yyMMdd"));
-                            }
                         }
 
-                        foundAnyDossier = true;
-                        string sessionKey = foundCode + "_" + foundName;
-                        if (sessionKey != _lastScrapedCode || _activeDossier == null || !_securityGuard.IsSessionActive())
+                        if (!string.IsNullOrEmpty(foundCode))
                         {
-                            _lastScrapedCode = sessionKey;
-                            string newToken = Guid.NewGuid().ToString();
-
-                            var d = new DossierInfo
+                            foundAnyDossier = true;
+                            // So sánh độc lập mã và họ tên - TUYỆT ĐỐI KHÔNG NỐI HỌ TÊN VÀO MÃ HỒ SƠ
+                            bool isNewSession = (foundCode != _lastCleanDossierCode || foundName != _lastCleanCitizenName || _activeDossier == null || !_securityGuard.IsSessionActive());
+                            if (isNewSession)
                             {
-                                dossier_code = foundCode,
-                                citizen_name = foundName,
-                                cccd = foundCccd ?? "",
-                                phone = foundPhone ?? "",
-                                agency = !string.IsNullOrEmpty(foundAgency) ? foundAgency : _config.agency,
-                                procedure = !string.IsNullOrEmpty(foundProcedure) ? foundProcedure : "Cấp đổi thẻ căn cước công dân",
-                                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                                session_token = newToken,
-                                created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                                expires_in = 180,
-                                is_printed = false,
-                                is_detail_screen = true,
-                                ready_to_print = true,
-                                status = "ACTIVE"
-                            };
+                                _lastCleanDossierCode = foundCode;
+                                _lastCleanCitizenName = foundName;
+                                string newToken = Guid.NewGuid().ToString();
 
-                            _securityGuard.UpdateActiveSession(foundCode, newToken);
-                            _activeDossier = d;
+                                var d = new DossierInfo
+                                {
+                                    dossier_code = foundCode,
+                                    citizen_name = foundName,
+                                    cccd = foundCccd,
+                                    phone = foundPhone ?? "",
+                                    agency = !string.IsNullOrEmpty(foundAgency) ? foundAgency : _config.agency,
+                                    procedure = !string.IsNullOrEmpty(foundProcedure) ? foundProcedure : "Cấp đổi thẻ căn cước công dân",
+                                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                                    session_token = newToken,
+                                    created_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                                    expires_in = 180,
+                                    is_printed = false,
+                                    is_detail_screen = true,
+                                    ready_to_print = true,
+                                    status = "ACTIVE"
+                                };
 
-                            Console.ForegroundColor = ConsoleColor.Green;
-                            Console.WriteLine("\n==================================================================");
-                            Console.WriteLine("  [AutoScraper BROWSERWINDOW] ĐÃ BÓC TÁCH THÀNH CÔNG HỒ SƠ!");
-                            Console.WriteLine("  Mã hồ sơ      : " + d.dossier_code);
-                            Console.WriteLine("  Người nộp     : " + d.citizen_name);
-                            Console.WriteLine("  CCCD          : " + d.cccd);
-                            Console.WriteLine("  SĐT           : " + d.phone);
-                            Console.WriteLine("  Cơ quan       : " + d.agency);
-                            Console.WriteLine("  Thủ tục       : " + d.procedure);
-                            Console.WriteLine("  Session Token : " + d.session_token);
-                            Console.WriteLine("  Expires In    : 180s (Single-Use Locked)");
-                            Console.WriteLine("==================================================================\n");
-                            Console.ResetColor();
+                                _securityGuard.UpdateActiveSession(foundCode, newToken);
+                                _activeDossier = d;
 
-                            BroadcastDossierToCloud(d);
+                                Console.ForegroundColor = ConsoleColor.Green;
+                                Console.WriteLine("\n==================================================================");
+                                Console.WriteLine("  [AutoScraper BROWSERWINDOW] ĐÃ BÓC TÁCH THÀNH CÔNG HỒ SƠ!");
+                                Console.WriteLine("  Mã hồ sơ      : " + d.dossier_code);
+                                Console.WriteLine("  Người nộp     : " + d.citizen_name);
+                                Console.WriteLine("  CCCD          : " + d.cccd);
+                                Console.WriteLine("  SĐT           : " + d.phone);
+                                Console.WriteLine("  Cơ quan       : " + d.agency);
+                                Console.WriteLine("  Thủ tục       : " + d.procedure);
+                                Console.WriteLine("  Session Token : " + d.session_token);
+                                Console.WriteLine("  Expires In    : 180s (Single-Use Locked)");
+                                Console.WriteLine("==================================================================\n");
+                                Console.ResetColor();
+
+                                BroadcastDossierToCloud(d);
+                            }
                         }
                     }
                 }

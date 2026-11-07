@@ -41,26 +41,33 @@
   let lastSyncedDossier = null;
   let lastScreenType = '';
 
-  // Recover active selection from sessionStorage if available in current browser tab
+  // Recover active selection ONLY IF currently on Detail Screen (Hình 2)
   try {
-    const savedCode = sessionStorage.getItem('AUTOTICKET_ACTIVE_CODE');
-    const savedProc = sessionStorage.getItem('AUTOTICKET_ACTIVE_PROC');
-    const savedName = sessionStorage.getItem('AUTOTICKET_ACTIVE_NAME');
-    const savedToken = sessionStorage.getItem('AUTOTICKET_ACTIVE_TOKEN');
-    const savedTime = parseInt(sessionStorage.getItem('AUTOTICKET_ACTIVE_TIME') || '0', 10);
-    const nowSec = Math.floor(Date.now() / 1000);
+    const isCurrentlyList = (window.location.href || '').toLowerCase().includes('ho-so.html');
+    if (!isCurrentlyList) {
+      const savedCode = sessionStorage.getItem('AUTOTICKET_ACTIVE_CODE');
+      const savedProc = sessionStorage.getItem('AUTOTICKET_ACTIVE_PROC');
+      const savedName = sessionStorage.getItem('AUTOTICKET_ACTIVE_NAME');
+      const savedToken = sessionStorage.getItem('AUTOTICKET_ACTIVE_TOKEN');
+      const savedTime = parseInt(sessionStorage.getItem('AUTOTICKET_ACTIVE_TIME') || '0', 10);
+      const nowSec = Math.floor(Date.now() / 1000);
 
-    if (savedCode && (nowSec - savedTime < 180)) {
-      activeSelectedDossier = {
-        dossier_code: savedCode,
-        procedure: savedProc || 'Cấp đổi thẻ căn cước công dân',
-        citizen_name: savedName || 'NGƯỜI NỘP HỒ SƠ',
-        session_token: savedToken || ('st_' + Date.now()),
-        created_at: savedTime,
-        status: 'ACTIVE',
-        is_detail_screen: true,
-        ready_to_print: true
-      };
+      if (savedCode && (nowSec - savedTime < 180)) {
+        activeSelectedDossier = {
+          dossier_code: savedCode,
+          procedure: savedProc || 'Cấp đổi thẻ căn cước công dân',
+          citizen_name: savedName || 'NGƯỜI NỘP HỒ SƠ',
+          session_token: savedToken || ('st_' + Date.now()),
+          created_at: savedTime,
+          status: 'ACTIVE',
+          is_detail_screen: true,
+          ready_to_print: true
+        };
+      }
+    } else {
+      activeSelectedDossier = null;
+      sessionStorage.removeItem('AUTOTICKET_ACTIVE_CODE');
+      sessionStorage.removeItem('AUTOTICKET_ACTIVE_TOKEN');
     }
   } catch (e) {}
 
@@ -171,50 +178,61 @@
   function selectAndDispatchDossier(dossierCode, procedureName, citizenName = null, cccd = null, phone = null, agency = null) {
     if (!dossierCode) return;
     dossierCode = dossierCode.toUpperCase().trim();
+    const cleanM = dossierCode.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+    if (cleanM) dossierCode = cleanM[1].toUpperCase();
+    else if (dossierCode.includes('_')) dossierCode = dossierCode.split('_')[0].toUpperCase();
 
+    const onDetail = isDetailScreen();
     const finalName = citizenName || getLoggedInCitizenName();
     const finalProc = procedureName || 'Cấp đổi thẻ căn cước công dân';
     const finalAgency = agency || 'Công an Tp. Cần Thơ';
     const newToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8));
     const nowSec = Math.floor(Date.now() / 1000);
 
+    // Lưu mã hồ sơ đã chọn để khi trang chi tiết tải sẽ bắt được ngay
+    try {
+      sessionStorage.setItem('AUTOTICKET_SELECTED_CODE', dossierCode);
+      sessionStorage.setItem('AUTOTICKET_SELECTED_PROC', finalProc);
+      localStorage.setItem('AUTOTICKET_SELECTED_CODE', dossierCode);
+      localStorage.setItem('AUTOTICKET_SELECTED_PROC', finalProc);
+      localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
+    } catch (e) {}
+
+    // BẢO VỆ TUYỆT ĐỐI: Nút in chỉ có hiệu lực khi Kiosk đang ở màn hình chi tiết (onDetail == true)
     const payload = {
-      type: 'DOSSIER_DETECTED',
-      status: 'ACTIVE',
-      is_detail_screen: true,
-      ready_to_print: true,
+      type: onDetail ? 'DOSSIER_DETECTED' : 'DOSSIER_LIST_SCREEN',
+      status: onDetail ? 'ACTIVE' : 'LIST_SCREEN',
+      is_detail_screen: onDetail,
+      ready_to_print: onDetail,
       is_printed: false,
-      dossier_code: dossierCode,
-      citizen_name: finalName,
-      cccd: cccd || '',
-      phone: phone || '',
+      dossier_code: onDetail ? dossierCode : '',
+      citizen_name: onDetail ? finalName : 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
+      cccd: onDetail ? (cccd || '') : '',
+      phone: onDetail ? (phone || '') : '',
       agency: finalAgency,
       procedure: finalProc,
-      session_token: newToken,
+      session_token: onDetail ? newToken : '',
       created_at: nowSec,
       expires_in: 180,
       url: window.location.href,
       timestamp: Date.now()
     };
 
-    activeSelectedDossier = payload;
-    lastSyncedDossier = payload;
+    if (onDetail) {
+      activeSelectedDossier = payload;
+      lastSyncedDossier = payload;
+      try {
+        sessionStorage.setItem('AUTOTICKET_ACTIVE_CODE', dossierCode);
+        sessionStorage.setItem('AUTOTICKET_ACTIVE_PROC', finalProc);
+        sessionStorage.setItem('AUTOTICKET_ACTIVE_NAME', finalName);
+        sessionStorage.setItem('AUTOTICKET_ACTIVE_TOKEN', newToken);
+        sessionStorage.setItem('AUTOTICKET_ACTIVE_TIME', String(nowSec));
+      } catch (e) {}
+      updateHudDisplay(payload, 'SUCCESS');
+    } else {
+      updateHudDisplay({ dossier_code: dossierCode, procedure: finalProc, citizen_name: finalName }, 'SELECTED_OPENING');
+    }
 
-    // Save to sessionStorage for tab persistence across page reloads
-    try {
-      sessionStorage.setItem('AUTOTICKET_ACTIVE_CODE', dossierCode);
-      sessionStorage.setItem('AUTOTICKET_ACTIVE_PROC', finalProc);
-      sessionStorage.setItem('AUTOTICKET_ACTIVE_NAME', finalName);
-      sessionStorage.setItem('AUTOTICKET_ACTIVE_TOKEN', newToken);
-      sessionStorage.setItem('AUTOTICKET_ACTIVE_TIME', String(nowSec));
-    } catch (e) {}
-
-    console.log('%c[AutoTicket] DOSSIER SELECTED & SYNCHRONIZED IMMEDIATELY:', 'background: #059669; color: #fff; font-weight: bold; padding: 4px 8px;', dossierCode, finalName);
-
-    // Update HUD
-    updateHudDisplay(payload, 'SUCCESS');
-
-    // Force dispatch immediately to Agent (:8765) and Cloud MQTT
     dispatchDossier(payload, true);
   }
 
@@ -288,7 +306,14 @@
         if (foundProc) localStorage.setItem('AUTOTICKET_SELECTED_PROC', foundProc);
         localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
       } catch (err) {}
-      selectAndDispatchDossier(foundCode, foundProc);
+
+      updateHudDisplay({
+        dossier_code: foundCode,
+        procedure: foundProc || 'Cấp đổi thẻ căn cước công dân',
+        citizen_name: getLoggedInCitizenName(),
+        cccd: '--',
+        phone: '--'
+      }, 'SELECTED_OPENING');
     }
   }
 
@@ -297,8 +322,30 @@
   document.addEventListener('touchend', handleCitizenInteraction, true);
 
   // ========================================================
-  // 5. INJECT VISUAL "CHỌN IN" BUTTONS ON LIST ROWS
+  // 5. INDEX LIST DOSSIERS & INJECT VISUAL BUTTONS
   // ========================================================
+  function indexListDossiers() {
+    try {
+      const allEls = document.querySelectorAll('a, [onclick], tr, div, li');
+      for (const el of allEls) {
+        if (el.children.length > 5) continue;
+        const txt = (el.innerText || el.textContent || '').trim();
+        const mCode = txt.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        if (mCode) {
+          const code = mCode[1].toUpperCase();
+          const href = el.getAttribute('href') || (el.parentElement ? el.parentElement.getAttribute('href') : '') || '';
+          const onclick = el.getAttribute('onclick') || (el.parentElement ? el.parentElement.getAttribute('onclick') : '') || '';
+          const fullStr = href + ' ' + onclick;
+          const mId = fullStr.match(/\bid[=:'"]+(\d+)/i) || fullStr.match(/\b(\d{7,10})\b/);
+          if (mId && mId[1]) {
+            sessionStorage.setItem('AUTOTICKET_MAP_ID_' + mId[1], code);
+            localStorage.setItem('AUTOTICKET_MAP_ID_' + mId[1], code);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   function injectQuickActionButtons() {
     if (!isListScreen()) return;
 
@@ -342,7 +389,6 @@
             btn.onclick = (e) => {
               e.stopPropagation();
               e.preventDefault();
-              // Extract procedure from rowContainer
               const rowText = rowContainer.innerText || '';
               const procM = rowText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
               const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
@@ -353,7 +399,21 @@
                 localStorage.setItem('AUTOTICKET_SELECTED_PROC', proc);
                 localStorage.setItem('AUTOTICKET_SELECTED_TIME', String(Date.now()));
               } catch (err) {}
-              selectAndDispatchDossier(code, proc);
+
+              updateHudDisplay({
+                dossier_code: code,
+                procedure: proc,
+                citizen_name: getLoggedInCitizenName(),
+                cccd: '--',
+                phone: '--'
+              }, 'SELECTED_OPENING');
+
+              const targetLink = rowContainer.querySelector('a, [onclick]');
+              if (targetLink && typeof targetLink.click === 'function') {
+                targetLink.click();
+              } else if (typeof rowContainer.click === 'function') {
+                rowContainer.click();
+              }
             };
 
             el.appendChild(btn);
@@ -376,13 +436,11 @@
       // ----------------------------------------------------
       if (isListScreen()) {
         injectQuickActionButtons();
+        indexListDossiers();
 
-        // NẾU NGƯỜI DÂN ĐÃ CHỌN HỒ SƠ: Duy trì và trả về hồ sơ đã chọn!
-        if (activeSelectedDossier && activeSelectedDossier.dossier_code) {
-          return activeSelectedDossier;
-        }
+        activeSelectedDossier = null; // Luôn xóa phiên cũ khi ở màn hình danh sách
 
-        // Nếu chưa chọn hồ sơ nào: Trả về trạng thái Standby
+        // BẮT BUỘC: Khi ở trang danh sách, luôn gửi Standby, nút in trên điện thoại bị KHÓA
         return {
           type: 'DOSSIER_LIST_SCREEN',
           status: 'LIST_SCREEN',
@@ -392,6 +450,7 @@
           procedure: 'Quản lý hồ sơ DVC',
           citizen_name: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
           agency: 'Công an Tp. Cần Thơ',
+          session_token: '',
           message: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
           timestamp: Date.now()
         };
@@ -401,42 +460,42 @@
       // CASE 2: ĐANG Ở MÀN HÌNH CHI TIẾT (HÌNH 2)
       // ----------------------------------------------------
       if (!isDetailScreen()) {
-        if (activeSelectedDossier && activeSelectedDossier.dossier_code) {
-          return activeSelectedDossier;
-        }
         return null;
       }
 
       lastScreenType = 'DETAIL';
 
       // Step A: Find Dossier Code
-      let dossierCode = activeSelectedDossier ? activeSelectedDossier.dossier_code : null;
+      let dossierCode = null;
 
-      // Strategy A0: Check localStorage / sessionStorage from recent selection on Hình 1
+      // Strategy A1: Match from portal ID in URL (?id=148075812)
+      let portalId = null;
+      try {
+        const uParams = new URLSearchParams(window.location.search);
+        portalId = uParams.get('id');
+        if (portalId) {
+          const mapped = sessionStorage.getItem('AUTOTICKET_MAP_ID_' + portalId) || localStorage.getItem('AUTOTICKET_MAP_ID_' + portalId);
+          if (mapped) dossierCode = mapped;
+        }
+      } catch (e) {}
+
+      // Strategy A2: Most recent selection from list screen
       if (!dossierCode) {
         try {
           const sCode = sessionStorage.getItem('AUTOTICKET_SELECTED_CODE') || localStorage.getItem('AUTOTICKET_SELECTED_CODE');
           const sTime = parseInt(localStorage.getItem('AUTOTICKET_SELECTED_TIME') || '0', 10);
-          if (sCode && (Date.now() - sTime < 300000)) {
+          if (sCode && (Date.now() - sTime < 600000)) {
             dossierCode = sCode;
           }
         } catch (e) {}
       }
 
-      if (!dossierCode) {
-        try {
-          dossierCode = sessionStorage.getItem('AUTOTICKET_ACTIVE_CODE');
-        } catch (e) {}
+      // Strategy A3: Active cached code if matching current page
+      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code) {
+        dossierCode = activeSelectedDossier.dossier_code;
       }
 
-      // Strategy A1: Check URL parameters for dossier id (e.g. ?TT=CAP_DOI&id=148075812&type=view)
-      let portalId = null;
-      try {
-        const uParams = new URLSearchParams(window.location.search);
-        portalId = uParams.get('id');
-      } catch (e) {}
-
-      // Strategy A2: Headings & text
+      // Strategy A4: Headings & text
       if (!dossierCode) {
         const headings = document.querySelectorAll('h1, h2, h3, h4, .title, .dossier-code, [class*="code"], [id*="code"], strong, b');
         for (const el of headings) {
@@ -449,12 +508,19 @@
         }
       }
 
-      // Strategy A3: Body text
+      // Strategy A5: Body text
       if (!dossierCode) {
         const bodyMatch = pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
         if (bodyMatch) {
           dossierCode = bodyMatch[0].toUpperCase();
         }
+      }
+
+      // Chuẩn hóa và làm sạch triệt để mã hồ sơ
+      if (dossierCode) {
+        const cleanM = dossierCode.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
+        if (cleanM) dossierCode = cleanM[1].toUpperCase();
+        else if (dossierCode.includes('_')) dossierCode = dossierCode.split('_')[0].toUpperCase();
       }
 
       // Strategy A4: Check all inputs & attributes
@@ -598,19 +664,31 @@
         if (cccd && cccd.length >= 6) {
           const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
           dossierCode = `G01.917.306-${nowStr}-${cccd.slice(-6)}`;
-        } else {
-          const nowStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-          dossierCode = `G01.917.306-${nowStr}-890048`;
         }
       }
 
-      // Session Token Handling
-      let sessionToken = activeSelectedDossier ? activeSelectedDossier.session_token : '';
-      let createdAt = activeSelectedDossier ? activeSelectedDossier.created_at : 0;
+      // BẮT BUỘC: Nếu không có mã hồ sơ, KHÔNG phát sinh phiên in
+      if (!dossierCode) {
+        return null;
+      }
 
-      if (!sessionToken) {
+      // Session Token Handling:
+      // Nếu là cùng 1 hồ sơ đang xem: giữ nguyên token
+      // Nếu chuyển sang hồ sơ khác (Hồ sơ B) hoặc chưa có token: cấp mới token!
+      let sessionToken = '';
+      let createdAt = 0;
+
+      if (activeSelectedDossier && activeSelectedDossier.dossier_code === dossierCode && activeSelectedDossier.session_token) {
+        sessionToken = activeSelectedDossier.session_token;
+        createdAt = activeSelectedDossier.created_at;
+      } else {
         sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8));
         createdAt = Math.floor(Date.now() / 1000);
+        try {
+          sessionStorage.setItem('AUTOTICKET_ACTIVE_CODE', dossierCode);
+          sessionStorage.setItem('AUTOTICKET_ACTIVE_TOKEN', sessionToken);
+          sessionStorage.setItem('AUTOTICKET_ACTIVE_TIME', String(createdAt));
+        } catch (e) {}
       }
 
       const dossierPayload = {
@@ -624,7 +702,7 @@
         cccd: cccd || (activeSelectedDossier ? activeSelectedDossier.cccd : '') || '',
         phone: phone || (activeSelectedDossier ? activeSelectedDossier.phone : '') || '',
         agency: agency || 'Công an Tp. Cần Thơ',
-        procedure: procedure || (activeSelectedDossier ? activeSelectedDossier.procedure : 'Thủ tục Dịch vụ công'),
+        procedure: procedure || (activeSelectedDossier ? activeSelectedDossier.procedure : 'Cấp đổi thẻ căn cước công dân'),
         session_token: sessionToken,
         created_at: createdAt,
         expires_in: 180,
@@ -648,7 +726,7 @@
   async function dispatchDossier(dossier, isManual = false) {
     if (!dossier) return;
 
-    const hash = `${dossier.status}_${dossier.dossier_code}_${dossier.citizen_name}_${dossier.cccd}_${dossier.ready_to_print}`;
+    const hash = `${dossier.status}_${dossier.dossier_code}_${dossier.citizen_name}_${dossier.cccd}_${dossier.phone}_${dossier.ready_to_print}_${dossier.session_token}`;
     const now = Date.now();
 
     // Re-dispatch if manual OR data changed OR every 10 seconds to keep Cloud retain alive
@@ -820,23 +898,21 @@
     document.body.appendChild(hudContainer);
 
     document.getElementById('at-hud-btn-sync').onclick = () => {
-      // 1. If we already have an active selection, dispatch immediately
-      if (activeSelectedDossier && activeSelectedDossier.dossier_code) {
-        dispatchDossier(activeSelectedDossier, true);
-        alert(`✅ Đã đồng bộ hồ sơ: ${activeSelectedDossier.dossier_code} lên điện thoại thành công!`);
+      if (isDetailScreen()) {
+        const dossier = extractDossierFromPage();
+        if (dossier && dossier.ready_to_print) {
+          dispatchDossier(dossier, true);
+          alert(`✅ Đã đồng bộ hồ sơ: ${dossier.dossier_code} lên điện thoại thành công!`);
+          return;
+        }
+      }
+
+      if (isListScreen()) {
+        alert('Vui lòng chạm/chọn vào 1 hồ sơ cụ thể trong danh sách để mở chi tiết trước khi in.');
         return;
       }
 
-      // 2. Otherwise find the first dossier code visible on the page (e.g. latest dossier)
-      const pageText = document.body ? document.body.innerText : '';
-      const match = pageText.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6})\b/i);
-      if (match) {
-        const code = match[1].toUpperCase();
-        selectAndDispatchDossier(code, 'Cấp đổi thẻ căn cước công dân');
-        alert(`✅ Đã chọn và đồng bộ hồ sơ mới nhất: ${code} lên điện thoại thành công!`);
-      } else {
-        alert('Vui lòng mở danh sách hoặc chi tiết hồ sơ dịch vụ công trên màn hình.');
-      }
+      alert('Vui lòng mở chi tiết hồ sơ dịch vụ công trên màn hình Kiosk.');
     };
 
     let isCollapsed = false;
@@ -891,6 +967,14 @@
         badgeEl.innerText = 'Trang Danh Sách';
       }
       if (statusEl) statusEl.innerText = 'Chạm vào hồ sơ bất kỳ để xem chi tiết và in';
+    } else if (state === 'SELECTED_OPENING') {
+      if (dotEl) { dotEl.style.background = '#38bdf8'; dotEl.style.boxShadow = '0 0 8px #38bdf8'; }
+      if (badgeEl) {
+        badgeEl.style.background = 'rgba(56, 189, 248, 0.25)';
+        badgeEl.style.color = '#38bdf8';
+        badgeEl.innerText = 'Đang mở hồ sơ...';
+      }
+      if (statusEl) statusEl.innerText = 'Đang mở màn hình chi tiết hồ sơ để kích hoạt in...';
     } else if (state === 'PRINTED_RETURNING' || state === 'RETURNING') {
       if (dotEl) { dotEl.style.background = '#a855f7'; dotEl.style.boxShadow = '0 0 8px #a855f7'; }
       if (badgeEl) {

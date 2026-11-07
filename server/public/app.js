@@ -398,10 +398,10 @@
         if (data && data.status === 'SESSION_CLOSED') {
           console.log('[MQTT IN] Active session purged or closed by Kiosk screen exit.');
           clearDossierSession();
-        } else if (data && data.status === 'LIST_SCREEN') {
+        } else if (data && (data.status === 'LIST_SCREEN' || data.ready_to_print === false || data.is_detail_screen === false)) {
           console.log('[MQTT IN] Kiosk is on List Screen (Hình 1). Button disabled.');
           renderDossierSession({
-            dossier_code: data.dossier_code || '',
+            dossier_code: '',
             procedure: data.procedure || 'Quản lý hồ sơ DVC',
             citizen_name: 'Vui lòng chọn hồ sơ trên màn hình Kiosk',
             cccd: '',
@@ -451,6 +451,8 @@
 
     // Determine if this is a Standby / List Screen message (Hình 1)
     const isListMode = (dossier.status === 'LIST_SCREEN') ||
+                       (dossier.ready_to_print === false) ||
+                       (dossier.is_detail_screen === false) ||
                        (dossier.citizen_name && dossier.citizen_name.includes('Vui lòng chọn')) ||
                        (!dossier.dossier_code && !dossier.cccd);
 
@@ -475,7 +477,13 @@
     state.currentDossier = dossier;
     state.sessionToken = dossier.session_token || '';
 
-    el.sessionDossierCode.innerText = dossier.dossier_code || 'Chưa chọn hồ sơ';
+    // Sanitize dossier code strictly for display
+    let cleanCode = dossier.dossier_code || 'Chưa chọn hồ sơ';
+    const mCode = cleanCode.match(/\b(G01\.[0-9]{3}\.[0-9]{3}-[0-9]{6}-[0-9]{6}|G01[0-9A-Z\.\-]+)\b/i);
+    if (mCode) cleanCode = mCode[1];
+    else if (cleanCode.includes('_')) cleanCode = cleanCode.split('_')[0];
+
+    el.sessionDossierCode.innerText = cleanCode;
     el.sessionCitizenName.innerText = dossier.citizen_name || 'Công dân';
 
     // Procedure
