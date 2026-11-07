@@ -1281,8 +1281,22 @@ namespace AutoTicket.NativeAgent
                         }
                         else
                         {
-                            // TUYỆT ĐỐI KHÔNG tự động lấy mã đầu danh sách khi công dân chưa bấm chọn hồ sơ này
-                            foundCode = null;
+                            // Fallback: Khi đang ở màn hình chi tiết (đã có Họ tên & CCCD), sử dụng mã hồ sơ thực tế đã thu thập của công dân
+                            lock (_harvestLock)
+                            {
+                                if (_harvestedCodes.Count > 0)
+                                {
+                                    foundCode = _harvestedCodes[0];
+                                }
+                                else if (!string.IsNullOrEmpty(_harvestedTopDossierCode))
+                                {
+                                    foundCode = _harvestedTopDossierCode;
+                                }
+                                else
+                                {
+                                    foundCode = null;
+                                }
+                            }
                         }
 
                         // TUYỆT ĐỐI KHÔNG TỰ SINH MÃ GIẢ: Chỉ phát sinh phiên in khi mã là mã thật bắt đầu bằng G01.
@@ -1815,7 +1829,16 @@ namespace AutoTicket.NativeAgent
                                 }
                                 else
                                 {
-                                    await BroadcastStandbyToCloudAsync();
+                                    // Quét trước xem có cửa sổ chi tiết nào đang mở hay không trước khi gửi Standby
+                                    try { ScanWindowsForDossier(); } catch { }
+                                    if (_activeDossier != null && _activeDossier.ready_to_print && !string.IsNullOrEmpty(_activeDossier.dossier_code))
+                                    {
+                                        await BroadcastDossierToCloudAsync(_activeDossier);
+                                    }
+                                    else
+                                    {
+                                        await BroadcastStandbyToCloudAsync();
+                                    }
                                 }
                             });
                         }

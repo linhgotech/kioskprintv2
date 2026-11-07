@@ -22,6 +22,17 @@ let lastKnownDossier = null;
 let wsCloud = null;
 const pendingCloudQueue = [];
 
+function encodeRemainingLength(length) {
+  const bytes = [];
+  do {
+    let digit = length % 128;
+    length = Math.floor(length / 128);
+    if (length > 0) digit |= 0x80;
+    bytes.push(digit);
+  } while (length > 0);
+  return new Uint8Array(bytes);
+}
+
 // ========================================================
 // 1. DIRECT EMQX CLOUD WSS CONNECTION (ZERO-AGENT SYNC)
 // ========================================================
@@ -31,6 +42,7 @@ function connectEmqxCloud() {
 
   try {
     wsCloud = new WebSocket(wssUrl, ['mqtt']);
+    wsCloud.binaryType = 'arraybuffer';
 
     wsCloud.onopen = () => {
       console.log('[Background SW] Connected to EMQX Cloud WSS! Authenticating...');
@@ -77,12 +89,13 @@ function sendMqttConnect() {
   const payloadLen = clientId.length + username.length + password.length;
   const varLen = protoName.length + protoLevel.length + connectFlags.length + keepAlive.length;
   const remLen = varLen + payloadLen;
+  const remLenBytes = encodeRemainingLength(remLen);
 
-  const packet = new Uint8Array(2 + remLen);
+  const packet = new Uint8Array(1 + remLenBytes.length + remLen);
   packet[0] = 0x10;
-  packet[1] = remLen;
+  packet.set(remLenBytes, 1);
 
-  let offset = 2;
+  let offset = 1 + remLenBytes.length;
   packet.set(protoName, offset); offset += protoName.length;
   packet.set(protoLevel, offset); offset += protoLevel.length;
   packet.set(connectFlags, offset); offset += connectFlags.length;
@@ -102,11 +115,13 @@ function sendMqttSubscribe(topic) {
   const qos = new Uint8Array([0x01]);
 
   const remLen = packetId.length + topicBuf.length + qos.length;
-  const packet = new Uint8Array(2 + remLen);
-  packet[0] = 0x82;
-  packet[1] = remLen;
+  const remLenBytes = encodeRemainingLength(remLen);
 
-  let offset = 2;
+  const packet = new Uint8Array(1 + remLenBytes.length + remLen);
+  packet[0] = 0x82;
+  packet.set(remLenBytes, 1);
+
+  let offset = 1 + remLenBytes.length;
   packet.set(packetId, offset); offset += packetId.length;
   packet.set(topicBuf, offset); offset += topicBuf.length;
   packet.set(qos, offset);
@@ -127,23 +142,34 @@ function sendMqttPublish(topic, payloadStr, retain = false) {
   const enc = new TextEncoder();
   const dataBuf = enc.encode(payloadStr);
   const remLen = topicBuf.length + dataBuf.length;
+  const remLenBytes = encodeRemainingLength(remLen);
 
   const firstByte = retain ? 0x31 : 0x30;
-  const packet = new Uint8Array(2 + remLen);
+  const packet = new Uint8Array(1 + remLenBytes.length + remLen);
   packet[0] = firstByte;
-  packet[1] = remLen;
-
-  packet.set(topicBuf, 2);
-  packet.set(dataBuf, 2 + topicBuf.length);
+  packet.set(remLenBytes, 1);
+  packet.set(topicBuf, 1 + remLenBytes.length);
+  packet.set(dataBuf, 1 + remLenBytes.length + topicBuf.length);
 
   wsCloud.send(packet);
-  console.log(`[Background SW] Direct Cloud Publish: ${topic}`);
+  console.log(`[Background SW] Direct Cloud Publish: ${topic} (Length: ${remLen})`);
 }
 
 function handleCloudMessage(data) {
   try {
-    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data);
+    let buf = data;
+    if (buf instanceof Blob) {
+      buf.arrayBuffer().then(b => handleCloudMessage(b));
+      return;
+    }
+    const bytes = new Uint8Array(buf);
+    if (!bytes || bytes.length === 0) return;
     const packetType = bytes[0] >> 4;
+
+    // PINGRESP
+    if (packetType === 13) {
+      return;
+    }
 
     // CONNACK
     if (packetType === 2 && bytes[3] === 0) {
@@ -315,3 +341,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 setInterval(checkAgentHealth, 10000);
 checkAgentHealth();
 connectEmqxCloud();
+
+// MQTT Keep-Alive Heartbeat (PINGREQ: 0xC0, 0x00) every 20s
+setInterval(() => {
+  if (isCloudConnected && wsCloud && wsCloud.readyState === WebSocket.OPEN) {
+    try {
+      wsCloud.send(new Uint8Array([0xC0, 0x00]));
+    } catch (e) { }
+  }
+}, 20000);

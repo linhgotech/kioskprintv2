@@ -341,46 +341,63 @@
     // Check if clicked inside our own HUD widget
     if (target.closest && target.closest('#autoticket-floating-hud')) return;
 
+    let foundCode = null;
+    let foundProc = null;
+
     // 1. Direct dataset lookup from bound card/row
     const bound = target.closest('[data-autoticket-code]');
     if (bound && bound.dataset.autoticketCode) {
-      const code = bound.dataset.autoticketCode;
-      const proc = bound.dataset.autoticketProc || 'Cấp đổi thẻ căn cước công dân';
-      markSelectedDossier(code, proc);
-      return;
+      foundCode = bound.dataset.autoticketCode;
+      foundProc = bound.dataset.autoticketProc || 'Cấp đổi thẻ căn cước công dân';
     }
 
     // 2. Row inspection: find tr, [role="row"], li, or .card
-    const row = target.closest('tr, [role="row"], li, .card, [class*="item"], [class*="row"]');
-    if (row) {
-      const rowText = (row.innerText || row.textContent || '').trim();
-      const matches = rowText.match(REGEX_DOSSIER_GLOBAL) || [];
-      const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
-      if (uniq.length === 1) {
-        const code = uniq[0];
-        const procM = rowText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
-        const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
-        markSelectedDossier(code, proc);
-        return;
+    if (!foundCode) {
+      const row = target.closest('tr, [role="row"], li, .card, [class*="item"], [class*="row"], [class*="record"]');
+      if (row) {
+        const rowText = (row.innerText || row.textContent || '').trim();
+        const matches = rowText.match(REGEX_DOSSIER_GLOBAL) || [];
+        const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
+        if (uniq.length === 1) {
+          foundCode = uniq[0];
+          const procM = rowText.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
+          if (procM && procM[1]) foundProc = procM[1].trim();
+        }
       }
     }
 
     // 3. Fallback climbing
-    let cur = target;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const text = (cur.innerText || cur.textContent || '').trim();
-      const matches = text.match(REGEX_DOSSIER_GLOBAL) || [];
-      const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
-      if (uniq.length === 1) {
-        const code = uniq[0];
-        const procM = text.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
-        const proc = procM && procM[1] ? procM[1].trim() : 'Cấp đổi thẻ căn cước công dân';
-        markSelectedDossier(code, proc);
-        break;
-      } else if (uniq.length > 1) {
-        break;
+    if (!foundCode) {
+      let cur = target;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const text = (cur.innerText || cur.textContent || '').trim();
+        const matches = text.match(REGEX_DOSSIER_GLOBAL) || [];
+        const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
+        if (uniq.length === 1) {
+          foundCode = uniq[0];
+          const procM = text.match(/(?:Thủ tục hành chính|Thủ tục|Tên thủ tục)\s*[:\*\-]?\s*([^\n\r]{4,80})/i);
+          if (procM && procM[1]) foundProc = procM[1].trim();
+          break;
+        } else if (uniq.length > 1) {
+          break;
+        }
+        cur = cur.parentElement;
       }
-      cur = cur.parentElement;
+    }
+
+    if (foundCode) {
+      // Ánh xạ mọi ID trong thẻ được click
+      const link = target.closest('a, button, [onclick], [data-id]');
+      if (link) {
+        const linkStr = (link.getAttribute('href') || '') + ' ' + (link.getAttribute('onclick') || '') + ' ' + (link.getAttribute('data-id') || '');
+        const linkNumM = linkStr.match(/\b\d{6,12}\b/);
+        if (linkNumM) {
+          localStorage.setItem('AUTOTICKET_MAP_ID_' + linkNumM[0], foundCode);
+          sessionStorage.setItem('AUTOTICKET_MAP_ID_' + linkNumM[0], foundCode);
+          localStorage.setItem('AUTOTICKET_LAST_CLICKED_ID', linkNumM[0]);
+        }
+      }
+      markSelectedDossier(foundCode, foundProc);
     }
   }
 
@@ -409,8 +426,8 @@
         if (m && m[1]) {
           const code = m[1].toUpperCase();
 
-          // Định vị card/row của riêng hồ sơ này (không leo quá tr hoặc container cha)
-          let card = textNode.parentElement ? textNode.parentElement.closest('tr, [role="row"], li, .card, [class*="item"]') : null;
+          // Định vị card/row của riêng hồ sơ này
+          let card = textNode.parentElement ? textNode.parentElement.closest('tr, [role="row"], li, .card, [class*="item"], [class*="row"], [class*="record"]') : null;
           if (!card && textNode.parentElement) {
             let cur = textNode.parentElement;
             while (cur && cur.parentElement && cur.parentElement !== document.body && cur.parentElement !== document.documentElement) {
@@ -433,16 +450,19 @@
             card.dataset.autoticketCode = code;
             card.dataset.autoticketProc = proc;
 
-            // Ánh xạ mọi ID trong card's HTML (href, onclick, data-id, etc.) -> code này
+            // Ánh xạ mọi ID trong card's HTML -> code này
             const cardHtml = card.outerHTML || card.innerHTML || '';
-            const idMatches = cardHtml.match(/(?:id|item|hoso|record|data-id)[=:_\s'"\(\/]+(\d{6,12})/gi) || [];
-            for (const idStr of idMatches) {
-              const numM = idStr.match(/(\d{6,12})/);
-              if (numM && numM[1]) {
-                localStorage.setItem('AUTOTICKET_MAP_ID_' + numM[1], code);
-                sessionStorage.setItem('AUTOTICKET_MAP_ID_' + numM[1], code);
-                console.log(`[AutoTicket Mapped] ID ${numM[1]} -> ${code}`);
-              }
+            const allNumMatches = cardHtml.match(/\b\d{6,12}\b/g) || [];
+            for (const num of allNumMatches) {
+              localStorage.setItem('AUTOTICKET_MAP_ID_' + num, code);
+              sessionStorage.setItem('AUTOTICKET_MAP_ID_' + num, code);
+            }
+
+            // Gán dataset lên mọi link/nút con trong card
+            const clickables = Array.from(card.querySelectorAll('a, button, [onclick], [role="button"]'));
+            for (const clk of clickables) {
+              clk.dataset.autoticketCode = code;
+              clk.dataset.autoticketProc = proc;
             }
 
             // Gắn lắng nghe tương tác trực tiếp lên khối này (chỉ gán duy nhất 1 lần cho chính card này)
@@ -574,23 +594,45 @@
       // Step A: Find Dossier Code
       let dossierCode = null;
 
-      // Strategy A1: Match from portal ID in URL (?id=148075812) - Chính xác 100% cho từng hồ sơ
+      // Strategy A1: Match from portal ID in URL (?id=148075812) or any numeric ID in location
       let portalId = null;
       try {
         const uParams = new URLSearchParams(window.location.search);
-        portalId = uParams.get('id');
+        portalId = uParams.get('id') || uParams.get('ID') || uParams.get('Id') || uParams.get('hosoId');
         if (portalId) {
           const mapped = sessionStorage.getItem('AUTOTICKET_MAP_ID_' + portalId) || localStorage.getItem('AUTOTICKET_MAP_ID_' + portalId);
           if (mapped && mapped.startsWith('G01.')) dossierCode = mapped;
         }
+        if (!dossierCode) {
+          const allNums = (window.location.href || '').match(/\b\d{6,12}\b/g) || [];
+          for (const n of allNums) {
+            const mapped = sessionStorage.getItem('AUTOTICKET_MAP_ID_' + n) || localStorage.getItem('AUTOTICKET_MAP_ID_' + n);
+            if (mapped && mapped.startsWith('G01.')) {
+              dossierCode = mapped;
+              portalId = n;
+              break;
+            }
+          }
+        }
       } catch (e) {}
+
+      // Strategy A1.5: Check last clicked ID
+      if (!dossierCode) {
+        try {
+          const lastId = localStorage.getItem('AUTOTICKET_LAST_CLICKED_ID');
+          if (lastId) {
+            const mapped = sessionStorage.getItem('AUTOTICKET_MAP_ID_' + lastId) || localStorage.getItem('AUTOTICKET_MAP_ID_' + lastId);
+            if (mapped && mapped.startsWith('G01.')) dossierCode = mapped;
+          }
+        } catch (e) {}
+      }
 
       // Strategy A2: Most recent selection clicked by citizen from list screen
       if (!dossierCode) {
         try {
           const sCode = sessionStorage.getItem('AUTOTICKET_SELECTED_CODE') || localStorage.getItem('AUTOTICKET_SELECTED_CODE');
           const sTime = parseInt(localStorage.getItem('AUTOTICKET_SELECTED_TIME') || '0', 10);
-          if (sCode && sCode.startsWith('G01.') && (Date.now() - sTime < 600000)) {
+          if (sCode && sCode.startsWith('G01.') && (Date.now() - sTime < 1800000)) {
             dossierCode = sCode;
           }
         } catch (e) {}
@@ -785,13 +827,49 @@
         }
       }
 
+      // Strategy A7: Fallback to harvested real dossiers from list screen (AUTOTICKET_ALL_CODES)
+      if (!dossierCode) {
+        try {
+          const rawAll = localStorage.getItem('AUTOTICKET_ALL_CODES') || sessionStorage.getItem('AUTOTICKET_ALL_CODES');
+          if (rawAll) {
+            const arr = JSON.parse(rawAll);
+            if (Array.isArray(arr) && arr.length > 0) {
+              dossierCode = arr[0];
+              console.log('[AutoTicket Scraper] Fallback to harvested citizen dossier code:', dossierCode);
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Strategy A8: Background Auto-Harvest from /portal/p/home/ho-so.html if still missing
+      if (!dossierCode && !window._autoticketHarvesting) {
+        window._autoticketHarvesting = true;
+        fetch('/portal/p/home/ho-so.html', { credentials: 'include' })
+          .then(res => res.text())
+          .then(html => {
+            window._autoticketHarvesting = false;
+            const matches = html.match(REGEX_DOSSIER_GLOBAL) || [];
+            const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
+            if (uniq.length > 0) {
+              localStorage.setItem('AUTOTICKET_ALL_CODES', JSON.stringify(uniq));
+              const idMatches = html.match(/\b\d{6,12}\b/g) || [];
+              for (const num of idMatches) {
+                localStorage.setItem('AUTOTICKET_MAP_ID_' + num, uniq[0]);
+              }
+              console.log('[AutoTicket] Auto-harvested dossiers from portal list:', uniq);
+              scheduleScrape(100);
+            }
+          })
+          .catch(() => { window._autoticketHarvesting = false; });
+      }
+
       // TUYỆT ĐỐI KHÔNG TỰ SINH MÃ GIẢ: Nếu không có mã thật từ công dân, KHÔNG phát sinh phiên in
       if (!dossierCode || !dossierCode.startsWith('G01.')) {
         return null;
       }
 
       // Session Token Handling:
-      // Nếu là cùng 1 hồ sơ đang xem: giữ nguyên token
+      // Nếu là cùng 1 hồ sơ đang xem: giữ nguyên token và mốc thời gian đếm ngược
       // Nếu chuyển sang hồ sơ khác (Hồ sơ B) hoặc chưa có token: cấp mới token!
       let sessionToken = '';
       let createdAt = 0;
@@ -800,13 +878,21 @@
         sessionToken = activeSelectedDossier.session_token;
         createdAt = activeSelectedDossier.created_at;
       } else {
-        sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8));
-        createdAt = Math.floor(Date.now() / 1000);
-        try {
-          sessionStorage.setItem('AUTOTICKET_ACTIVE_CODE', dossierCode);
-          sessionStorage.setItem('AUTOTICKET_ACTIVE_TOKEN', sessionToken);
-          sessionStorage.setItem('AUTOTICKET_ACTIVE_TIME', String(createdAt));
-        } catch (e) {}
+        const savedCode = sessionStorage.getItem('AUTOTICKET_ACTIVE_CODE');
+        const savedToken = sessionStorage.getItem('AUTOTICKET_ACTIVE_TOKEN');
+        const savedTime = parseInt(sessionStorage.getItem('AUTOTICKET_ACTIVE_TIME') || '0', 10);
+        if (savedCode === dossierCode && savedToken && (Date.now() / 1000 - savedTime < 60)) {
+          sessionToken = savedToken;
+          createdAt = savedTime;
+        } else {
+          sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8));
+          createdAt = Math.floor(Date.now() / 1000);
+          try {
+            sessionStorage.setItem('AUTOTICKET_ACTIVE_CODE', dossierCode);
+            sessionStorage.setItem('AUTOTICKET_ACTIVE_TOKEN', sessionToken);
+            sessionStorage.setItem('AUTOTICKET_ACTIVE_TIME', String(createdAt));
+          } catch (e) {}
+        }
       }
 
       const dossierPayload = {
