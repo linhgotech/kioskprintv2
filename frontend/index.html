@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-900 text-slate-100">
+<html lang="vi" class="h-full bg-slate-50 text-slate-800">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>AutoTicket Enterprise v2 - Kiosk In Phiếu Không Chạm</title>
+  <title>AutoTicket V2 - Kiosk In Phiếu Không Chạm</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- HTML5-QRCode Scanner CDN -->
@@ -21,44 +21,53 @@
     /* 3D Tactile Buttons & Elements */
     .btn-3d-red {
       background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #b91c1c 100%);
-      box-shadow: 0 8px 0 #7f1d1d, 0 15px 25px rgba(185, 28, 28, 0.45);
+      box-shadow: 0 8px 0 #991b1b, 0 15px 25px rgba(220, 38, 38, 0.4);
       transition: all 0.12s ease-in-out;
     }
     .btn-3d-red:hover {
       background: linear-gradient(180deg, #f87171 0%, #ef4444 60%, #dc2626 100%);
-      box-shadow: 0 9px 0 #7f1d1d, 0 18px 28px rgba(185, 28, 28, 0.55);
+      box-shadow: 0 9px 0 #991b1b, 0 18px 28px rgba(220, 38, 38, 0.5);
     }
     .btn-3d-red:active {
       transform: translateY(6px);
-      box-shadow: 0 2px 0 #7f1d1d, 0 6px 12px rgba(185, 28, 28, 0.4);
+      box-shadow: 0 2px 0 #991b1b, 0 6px 12px rgba(220, 38, 38, 0.35);
     }
 
     .btn-3d-green {
       background: linear-gradient(180deg, #10b981 0%, #059669 60%, #047857 100%);
-      box-shadow: 0 8px 0 #064e3b, 0 15px 25px rgba(5, 150, 105, 0.45);
+      box-shadow: 0 8px 0 #065f46, 0 15px 25px rgba(5, 150, 105, 0.4);
       transition: all 0.12s ease-in-out;
     }
     .btn-3d-green:hover {
       background: linear-gradient(180deg, #34d399 0%, #10b981 60%, #059669 100%);
-      box-shadow: 0 9px 0 #064e3b, 0 18px 28px rgba(5, 150, 105, 0.55);
+      box-shadow: 0 9px 0 #065f46, 0 18px 28px rgba(5, 150, 105, 0.5);
     }
     .btn-3d-green:active {
       transform: translateY(6px);
-      box-shadow: 0 2px 0 #064e3b, 0 6px 12px rgba(5, 150, 105, 0.4);
+      box-shadow: 0 2px 0 #065f46, 0 6px 12px rgba(5, 150, 105, 0.35);
     }
 
     .btn-3d-user {
-      background: linear-gradient(145deg, #1e293b, #0f172a);
-      box-shadow: 0 4px 0 #020617, 0 6px 15px rgba(0, 0, 0, 0.5);
+      background: linear-gradient(145deg, #ffffff, #f1f5f9);
+      box-shadow: 0 4px 0 #cbd5e1, 0 6px 15px rgba(0, 0, 0, 0.08);
+      border: 1px solid #cbd5e1;
       transition: all 0.12s ease-in-out;
     }
     .btn-3d-user:hover {
-      background: linear-gradient(145deg, #334155, #1e293b);
-      box-shadow: 0 5px 0 #020617, 0 8px 18px rgba(0, 0, 0, 0.6);
+      background: linear-gradient(145deg, #ffffff, #e2e8f0);
+      box-shadow: 0 5px 0 #cbd5e1, 0 8px 18px rgba(0, 0, 0, 0.12);
     }
     .btn-3d-user:active {
       transform: translateY(3px);
-      box-shadow: 0 1px 0 #020617, 0 3px 8px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 1px 0 #cbd5e1, 0 3px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    /* 3D Elevated Cards */
+    .card-3d-white {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+      border-radius: 1.25rem;
     }
 
     /* Radar Pulse Animation */
@@ -110,17 +119,17 @@
     }
   </style>
 </head>
-<body class="h-full flex flex-col font-sans select-none antialiased">
+<body class="h-full flex flex-col font-sans select-none antialiased bg-slate-50 text-slate-800">
 
   <!-- ======================================================== -->
   <!-- TOP HEADER                                               -->
   <!-- ======================================================== -->
-  <header class="bg-slate-800/90 backdrop-blur border-b border-slate-700/80 px-4 py-3 sticky top-0 z-40 flex items-center justify-between">
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-sm">
     
     <!-- 3D QR Logo & Brand -->
     <div class="flex items-center space-x-3 cursor-pointer" onclick="goToHome()">
       <!-- 3D QR Code Icon SVG -->
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 via-rose-500 to-amber-400 p-0.5 shadow-lg shadow-red-900/40 flex items-center justify-center transform transition hover:scale-105">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 via-rose-500 to-amber-400 p-0.5 shadow-md shadow-red-500/20 flex items-center justify-center transform transition hover:scale-105">
         <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center">
           <svg class="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -133,11 +142,11 @@
         </div>
       </div>
       <div>
-        <h1 class="text-base font-black tracking-tight text-white flex items-center space-x-1.5">
+        <h1 class="text-base font-black tracking-tight text-slate-900 flex items-center space-x-1.5">
           <span>AutoTicket</span>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600/30 text-red-400 border border-red-500/30 uppercase">v2</span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-600 border border-red-200 uppercase">v2</span>
         </h1>
-        <p class="text-[11px] text-slate-400 font-medium">In Phiếu Tiếp Nhận Không Chạm</p>
+        <p class="text-[11px] text-slate-500 font-medium">In Phiếu Tiếp Nhận Không Chạm</p>
       </div>
     </div>
 
@@ -145,17 +154,17 @@
     <div class="flex items-center space-x-3">
       
       <!-- Connection Status Dot -->
-      <div id="connStatusBadge" class="hidden sm:flex items-center space-x-1.5 bg-slate-900/80 border border-slate-700 px-2.5 py-1 rounded-full text-xs font-mono">
+      <div id="connStatusBadge" class="hidden sm:flex items-center space-x-1.5 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full text-xs font-mono">
         <span id="connDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        <span id="connText" class="text-[11px] text-slate-300">Đang dò...</span>
+        <span id="connText" class="text-[11px] text-slate-600">Đang dò...</span>
       </div>
 
       <!-- 3D User Admin Button -->
-      <button onclick="handleUserAdminClick()" title="Quản trị hệ thống trạm Kiosk" class="btn-3d-user w-10 h-10 rounded-xl border border-slate-600/60 flex items-center justify-center text-slate-300 hover:text-white relative group">
-        <svg class="w-5 h-5 text-amber-400 group-hover:scale-110 transition" fill="currentColor" viewBox="0 0 20 20">
+      <button onclick="handleUserAdminClick()" title="Quản trị hệ thống trạm Kiosk" class="btn-3d-user w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:text-slate-900 relative group">
+        <svg class="w-5 h-5 text-amber-500 group-hover:scale-110 transition" fill="currentColor" viewBox="0 0 20 20">
           <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
         </svg>
-        <span id="adminActiveBadge" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 border-2 border-slate-800 rounded-full"></span>
+        <span id="adminActiveBadge" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
       </button>
 
     </div>
@@ -173,19 +182,19 @@
       
       <!-- Hero 3D Badge -->
       <div class="relative w-36 h-36 flex items-center justify-center my-2">
-        <div class="absolute inset-0 rounded-full bg-red-600/15 border border-red-500/20 animate-radar"></div>
-        <div class="absolute inset-0 rounded-full bg-red-600/10 border border-red-500/15 animate-radar-delayed"></div>
-        <div class="relative w-28 h-28 rounded-3xl bg-gradient-to-tr from-slate-800 to-slate-900 border-2 border-slate-700/80 shadow-2xl flex flex-col items-center justify-center p-3">
+        <div class="absolute inset-0 rounded-full bg-red-600/10 border border-red-500/20 animate-radar"></div>
+        <div class="absolute inset-0 rounded-full bg-red-600/5 border border-red-500/15 animate-radar-delayed"></div>
+        <div class="relative w-28 h-28 rounded-3xl bg-white border-2 border-slate-200 shadow-xl flex flex-col items-center justify-center p-3 transform transition hover:scale-105">
           <svg class="w-12 h-12 text-red-500 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
           </svg>
-          <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Kiosk Scan</span>
+          <span class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Kiosk Scan</span>
         </div>
       </div>
 
       <div class="space-y-1.5">
-        <h2 class="text-xl font-black text-white tracking-tight">In Phiếu Tiếp Nhận Kiosk</h2>
-        <p class="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+        <h2 class="text-xl font-black text-slate-900 tracking-tight">In Phiếu Tiếp Nhận Kiosk</h2>
+        <p class="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
           Đứng trước trạm Kiosk tiếp nhận hồ sơ, bấm nút quét mã QR bên dưới để mở phiên in trên điện thoại.
         </p>
       </div>
@@ -202,18 +211,18 @@
       </div>
 
       <!-- 3 Simple Steps -->
-      <div class="w-full bg-slate-800/60 border border-slate-700/60 rounded-xl p-3.5 text-left space-y-2 text-xs">
+      <div class="w-full bg-white border border-slate-200 shadow-md rounded-2xl p-4 text-left space-y-2.5 text-xs text-slate-700">
         <div class="flex items-center space-x-2.5">
-          <span class="w-5 h-5 rounded-full bg-red-600/30 text-red-400 font-bold flex items-center justify-center text-[10px]">1</span>
-          <span class="text-slate-300">Bấm nút đỏ để bật camera quét mã</span>
+          <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 font-bold flex items-center justify-center text-[10px]">1</span>
+          <span class="text-slate-700 font-medium">Bấm nút đỏ để bật camera quét mã</span>
         </div>
         <div class="flex items-center space-x-2.5">
-          <span class="w-5 h-5 rounded-full bg-red-600/30 text-red-400 font-bold flex items-center justify-center text-[10px]">2</span>
-          <span class="text-slate-300">Hướng camera vào mã QR dán trên tem Kiosk</span>
+          <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 font-bold flex items-center justify-center text-[10px]">2</span>
+          <span class="text-slate-700 font-medium">Hướng camera vào mã QR dán trên tem Kiosk</span>
         </div>
         <div class="flex items-center space-x-2.5">
-          <span class="w-5 h-5 rounded-full bg-red-600/30 text-red-400 font-bold flex items-center justify-center text-[10px]">3</span>
-          <span class="text-slate-300">Kiểm tra thông tin & bấm "In Phiếu"</span>
+          <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 font-bold flex items-center justify-center text-[10px]">3</span>
+          <span class="text-slate-700 font-medium">Kiểm tra thông tin & bấm "In Phiếu"</span>
         </div>
       </div>
 
@@ -227,9 +236,9 @@
       <div class="w-full flex items-center justify-between">
         <div class="flex items-center space-x-2">
           <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
-          <span class="text-xs font-bold text-slate-200">Camera Quét Mã QR</span>
+          <span class="text-xs font-bold text-slate-800">Camera Quét Mã QR</span>
         </div>
-        <div class="bg-red-950/60 border border-red-800 text-red-400 px-2.5 py-0.5 rounded-full text-[11px] font-mono">
+        <div class="bg-red-50 border border-red-200 text-red-600 px-2.5 py-0.5 rounded-full text-[11px] font-mono">
           Tự tắt sau: <span id="camCountdown" class="font-bold">60</span>s
         </div>
       </div>
@@ -241,14 +250,14 @@
       </div>
 
       <!-- Validation Error Toast -->
-      <div id="scannerToast" class="hidden w-full bg-red-900/90 border border-red-600 text-red-100 p-3 rounded-xl text-xs flex items-center space-x-2 animate-bounce">
-        <svg class="w-5 h-5 text-red-300 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+      <div id="scannerToast" class="hidden w-full bg-red-50 border border-red-300 text-red-700 p-3 rounded-xl text-xs flex items-center space-x-2 shadow-md animate-bounce">
+        <svg class="w-5 h-5 text-red-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
           <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
         </svg>
-        <span id="scannerToastMsg">Chỉ nhận diện mã QR của trạm Kiosk!</span>
+        <span id="scannerToastMsg" class="font-semibold">Chỉ nhận diện mã QR của trạm Kiosk!</span>
       </div>
 
-      <button onclick="stopCameraScanner()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">
+      <button onclick="stopCameraScanner()" class="w-full py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition shadow-sm">
         Hủy & Đóng Camera
       </button>
 
@@ -260,40 +269,40 @@
     <div id="view-dossier" class="hidden flex-col space-y-4">
       
       <!-- Session Countdown & Kiosk Badge -->
-      <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700 p-2.5 rounded-xl text-xs">
+      <div class="flex items-center justify-between bg-white border border-slate-200 p-2.5 rounded-xl text-xs shadow-sm">
         <div class="flex items-center space-x-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="sessionKioskBadge" class="font-mono font-bold text-slate-200">Trạm: --</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="sessionKioskBadge" class="font-mono font-bold text-slate-800">Trạm: --</span>
         </div>
-        <div class="text-[11px] text-amber-400 font-mono">
-          Tự hủy phiên: <span id="sessionCountdown" class="font-bold text-sm">60</span>s
+        <div class="text-[11px] text-amber-600 font-mono font-semibold">
+          Tự hủy phiên: <span id="sessionCountdown" class="font-bold text-sm text-red-600">60</span>s
         </div>
       </div>
 
       <!-- Dossier Summary Card -->
-      <div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl">
-        <div class="bg-gradient-to-r from-red-600 to-rose-700 px-5 py-3.5 text-white">
-          <span class="text-[10px] font-semibold tracking-wider uppercase opacity-85">Mã số hồ sơ tiếp nhận</span>
-          <div class="text-2xl font-black font-mono mt-0.5" id="sessionDossierCode">G01...</div>
-          <div class="text-xs font-semibold text-rose-100 mt-1" id="sessionProcedureText">Cấp đổi thẻ căn cước</div>
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xl">
+        <div class="bg-gradient-to-r from-red-600 to-rose-600 px-5 py-3.5 text-white shadow">
+          <span class="text-[10px] font-semibold tracking-wider uppercase opacity-90">Mã số hồ sơ tiếp nhận</span>
+          <div class="text-2xl font-black font-mono mt-0.5 tracking-tight" id="sessionDossierCode">G01...</div>
+          <div class="text-xs font-medium text-rose-100 mt-1" id="sessionProcedureText">Cấp đổi thẻ căn cước</div>
         </div>
 
-        <div class="p-5 space-y-3 text-xs">
-          <div class="flex items-center justify-between pb-2.5 border-b border-slate-700/60">
-            <span class="text-slate-400">Họ và tên:</span>
-            <span class="font-bold text-white uppercase text-sm" id="sessionCitizenName">---</span>
+        <div class="p-5 space-y-3.5 text-xs bg-white">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <span class="text-slate-500 font-medium">Họ và tên:</span>
+            <span class="font-bold text-slate-900 uppercase text-sm" id="sessionCitizenName">---</span>
           </div>
-          <div class="flex items-center justify-between pb-2.5 border-b border-slate-700/60">
-            <span class="text-slate-400">Số định danh (CCCD):</span>
-            <span class="font-mono font-semibold text-slate-200 tracking-wider" id="sessionCitizenCccd">---</span>
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <span class="text-slate-500 font-medium">Số định danh (CCCD):</span>
+            <span class="font-mono font-semibold text-slate-800 tracking-wider" id="sessionCitizenCccd">---</span>
           </div>
-          <div class="flex items-center justify-between pb-2.5 border-b border-slate-700/60">
-            <span class="text-slate-400">Số điện thoại:</span>
-            <span class="font-mono font-medium text-slate-200" id="sessionCitizenPhone">---</span>
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <span class="text-slate-500 font-medium">Số điện thoại:</span>
+            <span class="font-mono font-semibold text-slate-800" id="sessionCitizenPhone">---</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-400">Thời điểm bóc tách:</span>
-            <span class="font-mono text-slate-400" id="sessionDetectTime">--:--:--</span>
+            <span class="text-slate-500 font-medium">Thời điểm bóc tách:</span>
+            <span class="font-mono text-slate-500" id="sessionDetectTime">--:--:--</span>
           </div>
         </div>
       </div>
@@ -308,7 +317,7 @@
         </button>
       </div>
 
-      <button onclick="goToHome()" class="w-full text-center text-xs text-slate-400 hover:text-slate-200 pt-1">
+      <button onclick="goToHome()" class="w-full text-center text-xs text-slate-500 hover:text-slate-800 pt-1 font-medium">
         &larr; Hủy và trở về trang chủ
       </button>
 
@@ -318,27 +327,27 @@
     <!-- VIEW 4: SUCCESS VIEW                                  -->
     <!-- ---------------------------------------------------- -->
     <div id="view-success" class="hidden flex-col items-center text-center space-y-4 py-4">
-      <div class="w-20 h-20 rounded-full bg-emerald-950/60 border-2 border-emerald-500 text-emerald-400 flex items-center justify-center text-4xl shadow-2xl">
+      <div class="w-20 h-20 rounded-full bg-emerald-50 border-2 border-emerald-500 text-emerald-600 flex items-center justify-center text-4xl shadow-xl">
         ✓
       </div>
-      <h3 class="text-2xl font-black text-emerald-400">In Phiếu Thành Công!</h3>
-      <p class="text-xs text-slate-300 max-w-xs">
+      <h3 class="text-2xl font-black text-emerald-600">In Phiếu Thành Công!</h3>
+      <p class="text-xs text-slate-600 max-w-xs">
         Máy in nhiệt tại trạm Kiosk đã nhả phiếu tiếp nhận hồ sơ. Vui lòng nhận phiếu tại khay in.
       </p>
 
-      <div class="bg-slate-800 border border-slate-700 p-3.5 rounded-xl text-xs font-mono w-full text-left space-y-1">
-        <div class="flex justify-between text-slate-400">
+      <div class="bg-white border border-slate-200 p-4 rounded-xl text-xs font-mono w-full text-left space-y-1.5 shadow-sm">
+        <div class="flex justify-between text-slate-500">
           <span>Yêu cầu (UUID):</span>
-          <span id="succReqId" class="text-slate-200 truncate max-w-[170px]">--</span>
+          <span id="succReqId" class="text-slate-800 truncate max-w-[170px] font-bold">--</span>
         </div>
-        <div class="flex justify-between text-slate-400">
+        <div class="flex justify-between text-slate-500">
           <span>Độ trễ xử lý:</span>
-          <span id="succLatency" class="text-emerald-400 font-bold">--ms</span>
+          <span id="succLatency" class="text-emerald-600 font-bold">--ms</span>
         </div>
       </div>
 
-      <p class="text-xs text-slate-400">
-        Tự trở về trang chủ sau <span id="succCountdown" class="font-bold text-red-400 text-sm">5</span> giây...
+      <p class="text-xs text-slate-500">
+        Tự trở về trang chủ sau <span id="succCountdown" class="font-bold text-red-600 text-sm">5</span> giây...
       </p>
     </div>
 
@@ -346,14 +355,14 @@
     <!-- VIEW 5: ERROR VIEW                                    -->
     <!-- ---------------------------------------------------- -->
     <div id="view-error" class="hidden flex-col items-center text-center space-y-4 py-6">
-      <div class="w-16 h-16 rounded-full bg-red-950/60 border-2 border-red-500 text-red-400 flex items-center justify-center text-3xl">
+      <div class="w-16 h-16 rounded-full bg-red-50 border-2 border-red-500 text-red-600 flex items-center justify-center text-3xl shadow-lg">
         ✕
       </div>
-      <h3 class="text-lg font-bold text-red-400" id="errTitle">Mã QR Không Hợp Lệ</h3>
-      <p class="text-xs text-slate-400 max-w-xs" id="errDesc">
+      <h3 class="text-lg font-bold text-red-600" id="errTitle">Mã QR Không Hợp Lệ</h3>
+      <p class="text-xs text-slate-500 max-w-xs" id="errDesc">
         Mã QR đã hết hạn hiệu lực hoặc chữ ký bảo mật không khớp.
       </p>
-      <button onclick="goToHome()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition">
+      <button onclick="goToHome()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition shadow-md">
         Trở Về Trang Chủ
       </button>
     </div>
@@ -364,30 +373,30 @@
     <div id="view-admin" class="hidden flex-col space-y-6 max-w-4xl w-full">
       
       <!-- Admin Top Bar -->
-      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h2 class="text-base font-black text-white flex items-center space-x-2">
+          <h2 class="text-base font-black text-slate-900 flex items-center space-x-2">
             <span>Bảng Điều Khiển Quản Trị Trạm Kiosk</span>
           </h2>
-          <p class="text-xs text-slate-400">Giám sát Real-time & Xuất Tem Nhãn QR Ký Số</p>
+          <p class="text-xs text-slate-500">Giám sát Real-time & Xuất Tem Nhãn QR Ký Số</p>
         </div>
-        <button onclick="adminLogout()" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-300 hover:text-white rounded-lg text-xs font-bold transition">
+        <button onclick="adminLogout()" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 rounded-lg text-xs font-bold transition">
           Đăng Xuất
         </button>
       </div>
 
       <!-- Admin Tabs -->
-      <div class="flex space-x-2 border-b border-slate-700 text-xs font-bold">
-        <button onclick="switchAdminSubTab('grid')" id="atab-btn-grid" class="py-2.5 px-3 border-b-2 border-red-500 text-red-400">
+      <div class="flex space-x-2 border-b border-slate-200 text-xs font-bold">
+        <button onclick="switchAdminSubTab('grid')" id="atab-btn-grid" class="py-2.5 px-3 border-b-2 border-red-600 text-red-600">
           Mạng Lưới Kiosk
         </button>
-        <button onclick="switchAdminSubTab('qrstudio')" id="atab-btn-qrstudio" class="py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-white">
+        <button onclick="switchAdminSubTab('qrstudio')" id="atab-btn-qrstudio" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
           Xưởng Tem Nhãn A6
         </button>
-        <button onclick="switchAdminSubTab('crud')" id="atab-btn-crud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-white">
+        <button onclick="switchAdminSubTab('crud')" id="atab-btn-crud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
           Danh Sách Trạm
         </button>
-        <button onclick="switchAdminSubTab('cloud')" id="atab-btn-cloud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-white">
+        <button onclick="switchAdminSubTab('cloud')" id="atab-btn-cloud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
           Cài Đặt Cloud & API
         </button>
       </div>
@@ -395,8 +404,8 @@
       <!-- SUBTAB 1: LIVE GRID -->
       <div id="asubtab-grid" class="space-y-4">
         <div class="flex justify-between items-center text-xs">
-          <span class="text-slate-400">Trạng thái các trạm Kiosk cập nhật qua MQTT telemetry:</span>
-          <button onclick="openAddKioskModal()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">
+          <span class="text-slate-600 font-medium">Trạng thái các trạm Kiosk cập nhật qua MQTT telemetry:</span>
+          <button onclick="openAddKioskModal()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold shadow-sm">
             + Thêm Trạm Kiosk
           </button>
         </div>
@@ -408,21 +417,21 @@
       <!-- SUBTAB 2: QR STUDIO A6 -->
       <div id="asubtab-qrstudio" class="hidden space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
-          <div class="md:col-span-5 bg-slate-800/80 border border-slate-700 p-4 rounded-xl space-y-3 text-xs">
-            <h4 class="font-bold text-white">Cấu Hình Xuất Tem Nhãn:</h4>
+          <div class="md:col-span-5 bg-white border border-slate-200 p-4 rounded-xl space-y-3 text-xs shadow-sm">
+            <h4 class="font-bold text-slate-900">Cấu Hình Xuất Tem Nhãn:</h4>
             <div>
-              <label class="text-slate-400 block mb-1">Chọn Trạm Kiosk:</label>
-              <select id="adminSelectKiosk" onchange="onAdminSelectKiosk()" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2"></select>
+              <label class="text-slate-600 block mb-1 font-medium">Chọn Trạm Kiosk:</label>
+              <select id="adminSelectKiosk" onchange="onAdminSelectKiosk()" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2"></select>
             </div>
             <div>
-              <label class="text-slate-400 block mb-1">Domain Kiosk URL:</label>
-              <input type="text" id="adminBaseDomain" value="https://kioskp.lamthutuc.vn" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2 font-mono">
+              <label class="text-slate-600 block mb-1 font-medium">Domain Kiosk URL:</label>
+              <input type="text" id="adminBaseDomain" value="https://kioskp.lamthutuc.vn" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2 font-mono">
             </div>
             <div class="pt-2 flex space-x-2">
               <button onclick="adminGenerateQr()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg shadow">
                 Tạo Mã QR Mới
               </button>
-              <button onclick="window.print()" class="py-2.5 px-4 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg">
+              <button onclick="window.print()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold rounded-lg">
                 In Tem A6
               </button>
             </div>
@@ -455,7 +464,7 @@
 
               <div class="w-full pt-1 flex justify-between text-[8px] text-slate-400 font-mono">
                 <span id="labelKioskId">KIOSK-01</span>
-                <span>AutoTicket Enterprise v2</span>
+                <span>AutoTicket V2 - Tân Hưng Phát</span>
               </div>
             </div>
           </div>
@@ -464,9 +473,9 @@
 
       <!-- SUBTAB 3: KIOSK FLEET CRUD -->
       <div id="asubtab-crud" class="hidden space-y-4">
-        <div class="overflow-x-auto bg-slate-800/80 border border-slate-700 rounded-xl">
+        <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
           <table class="w-full text-left text-xs">
-            <thead class="bg-slate-900/60 text-slate-400 uppercase font-semibold">
+            <thead class="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-200">
               <tr>
                 <th class="p-3">Mã Trạm</th>
                 <th class="p-3">Tên Trạm</th>
@@ -475,30 +484,30 @@
                 <th class="p-3 text-center">Thao Tác</th>
               </tr>
             </thead>
-            <tbody id="adminCrudTableBody" class="divide-y divide-slate-700"></tbody>
+            <tbody id="adminCrudTableBody" class="divide-y divide-slate-100 text-slate-800"></tbody>
           </table>
         </div>
       </div>
 
       <!-- SUBTAB 4: CLOUD & API SETTINGS -->
       <div id="asubtab-cloud" class="hidden space-y-4 max-w-lg">
-        <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl space-y-3 text-xs">
+        <div class="bg-white border border-slate-200 p-4 rounded-xl space-y-3 text-xs shadow-sm">
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">Backend API URL (Render.com hoặc Supabase Bridge):</label>
-            <input type="text" id="adminCfgBackendUrl" placeholder="https://autoticket-backend.onrender.com" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5 font-mono">
+            <label class="block font-semibold text-slate-700 mb-1">Backend API URL (Render.com hoặc Supabase Bridge):</label>
+            <input type="text" id="adminCfgBackendUrl" placeholder="https://autoticket-backend.onrender.com" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5 font-mono">
           </div>
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">EMQX Host (WSS 8084):</label>
-            <input type="text" id="adminCfgEmqxHost" value="y79b12d1.ala.eu-central-1.emqxsl.com" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2 font-mono">
+            <label class="block font-semibold text-slate-700 mb-1">EMQX Host (WSS 8084):</label>
+            <input type="text" id="adminCfgEmqxHost" value="y79b12d1.ala.eu-central-1.emqxsl.com" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2 font-mono">
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block font-semibold text-slate-300 mb-1">User Admin:</label>
-              <input type="text" id="adminCfgEmqxUser" value="kiosk_backend_user" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2 font-mono">
+              <label class="block font-semibold text-slate-700 mb-1">User Admin:</label>
+              <input type="text" id="adminCfgEmqxUser" value="kiosk_backend_user" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2 font-mono">
             </div>
             <div>
-              <label class="block font-semibold text-slate-300 mb-1">Password:</label>
-              <input type="password" id="adminCfgEmqxPass" value="DF6C4483BB7327C287@Ki" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2 font-mono">
+              <label class="block font-semibold text-slate-700 mb-1">Password:</label>
+              <input type="password" id="adminCfgEmqxPass" value="DF6C4483BB7327C287@Ki" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2 font-mono">
             </div>
           </div>
           <button onclick="adminSaveCloudConfig()" class="w-full py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg shadow">
@@ -514,76 +523,71 @@
   <!-- ======================================================== -->
   <!-- MODAL: ADMIN LOGIN (Triggered by 3D User Icon)           -->
   <!-- ======================================================== -->
-  <div id="modal-admin-login" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-800 border border-slate-700 max-w-sm w-full p-6 rounded-2xl shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+  <div id="modal-admin-login" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white border border-slate-200 max-w-sm w-full p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div class="flex items-center space-x-2">
           <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center text-white font-bold">
             ⚡
           </div>
-          <h3 class="text-sm font-black text-white">Quản Trị Hệ Thống Trạm</h3>
+          <h3 class="text-base font-black text-slate-900">Login</h3>
         </div>
-        <button onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-white">✕</button>
+        <button onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-slate-600">✕</button>
       </div>
 
-      <p class="text-xs text-slate-400">
-        Nhập mật khẩu quản trị để mở giao diện quản lý cấu hình trạm Kiosk và xuất tem nhãn mã QR.
-      </p>
-
-      <form onsubmit="handleAdminLoginSubmit(event)" class="space-y-3">
+      <form onsubmit="handleAdminLoginSubmit(event)" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Mật khẩu Quản trị (Admin Key):</label>
-          <input type="password" id="adminPasswordInput" placeholder="Nhập mật khẩu..." required class="w-full bg-slate-900 border border-slate-700 text-white rounded-xl p-3 text-sm focus:border-red-500 focus:outline-none">
+          <input type="password" id="adminPasswordInput" placeholder="Nhập mật khẩu..." required class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3 text-sm focus:border-red-500 focus:outline-none focus:bg-white shadow-inner">
         </div>
-        <div id="adminLoginError" class="hidden text-xs text-red-400 font-semibold">
+        <div id="adminLoginError" class="hidden text-xs text-red-500 font-semibold">
           Mật khẩu không đúng. Vui lòng thử lại!
         </div>
-        <button type="submit" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-red-900/40">
-          Đăng Nhập Quản Trị
+        <button type="submit" class="btn-3d-red w-full py-3 text-white font-bold rounded-xl text-sm transition">
+          Welcome
         </button>
       </form>
     </div>
   </div>
 
   <!-- MODAL: ADD / EDIT KIOSK -->
-  <div id="modal-kiosk-crud" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-slate-800 border border-slate-700 max-w-md w-full p-6 rounded-2xl shadow-2xl space-y-4 text-xs">
-      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
-        <h3 class="text-sm font-bold text-white" id="crudModalTitle">Thêm Trạm Kiosk Mới</h3>
-        <button onclick="closeKioskCrudModal()" class="text-slate-400 hover:text-white">✕</button>
+  <div id="modal-kiosk-crud" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white border border-slate-200 max-w-md w-full p-6 rounded-2xl shadow-2xl space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-sm font-bold text-slate-900" id="crudModalTitle">Thêm Trạm Kiosk Mới</h3>
+        <button onclick="closeKioskCrudModal()" class="text-slate-400 hover:text-slate-600">✕</button>
       </div>
       <div class="space-y-3">
         <div>
-          <label class="block text-slate-300 mb-1">Mã Trạm (Kiosk ID):</label>
-          <input type="text" id="crudKioskId" placeholder="VD: HN-HK-01" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5 font-mono">
+          <label class="block text-slate-700 font-medium mb-1">Mã Trạm (Kiosk ID):</label>
+          <input type="text" id="crudKioskId" placeholder="VD: CT-CATPCT-9A" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5 font-mono">
         </div>
         <div>
-          <label class="block text-slate-300 mb-1">Tên Trạm Kiosk:</label>
-          <input type="text" id="crudKioskName" placeholder="VD: Kiosk 01 - Tiếp nhận Hồ sơ" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5">
+          <label class="block text-slate-700 font-medium mb-1">Tên Trạm Kiosk:</label>
+          <input type="text" id="crudKioskName" placeholder="VD: Kiosk 01 - Tiếp nhận Hồ sơ" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5">
         </div>
         <div>
-          <label class="block text-slate-300 mb-1">Cơ Quan Tiếp Nhận:</label>
-          <input type="text" id="crudKioskAgency" placeholder="VD: Công an Phường Hàng Bài" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5">
+          <label class="block text-slate-700 font-medium mb-1">Cơ Quan Tiếp Nhận:</label>
+          <input type="text" id="crudKioskAgency" placeholder="VD: Công an Tp. Cần Thơ" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5">
         </div>
         <div>
-          <label class="block text-slate-300 mb-1">Tên Máy In USB (Windows Printer Name):</label>
-          <input type="text" id="crudKioskPrinter" value="POS-80" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5">
+          <label class="block text-slate-700 font-medium mb-1">Tên Máy In USB (Windows Printer Name):</label>
+          <input type="text" id="crudKioskPrinter" value="PrinterPOS-802BC2" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5">
         </div>
         <div>
-          <label class="block text-slate-300 mb-1">Secret Key (Để trống để tự sinh):</label>
-          <input type="text" id="crudKioskSecret" placeholder="Tự sinh nếu để trống" class="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5 font-mono">
+          <label class="block text-slate-700 font-medium mb-1">Secret Key (Để trống để tự sinh):</label>
+          <input type="text" id="crudKioskSecret" placeholder="Tự sinh nếu để trống" class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-lg p-2.5 font-mono">
         </div>
       </div>
       <div class="flex justify-end space-x-2 pt-2">
-        <button onclick="closeKioskCrudModal()" class="px-4 py-2 border border-slate-700 rounded-lg text-slate-300">Hủy</button>
+        <button onclick="closeKioskCrudModal()" class="px-4 py-2 border border-slate-200 rounded-lg text-slate-600">Hủy</button>
         <button onclick="saveKioskCrud()" class="px-5 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg shadow">Lưu Trạm</button>
       </div>
     </div>
   </div>
 
   <!-- Footer -->
-  <footer class="text-center py-3 text-[11px] text-slate-500 border-t border-slate-800">
-    AutoTicket Enterprise v2 &bull; kioskp.lamthutuc.vn
+  <footer class="text-center py-3 text-[11px] text-slate-500 border-t border-slate-200/80 bg-white/70">
+    AutoTicket V2 - Tân Hưng Phát
   </footer>
 
   <script src="/config.js"></script>

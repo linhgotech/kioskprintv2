@@ -1,16 +1,15 @@
 @echo off
-title AutoTicket Enterprise v2 - Kiosk Agent Launcher
+title AutoTicket V2 - Tan Hung Phat
 cd /d "%~dp0"
 
 echo ==================================================================
-echo   AutoTicket Enterprise v2 - Kiosk Agent
+echo   AutoTicket V2 - Tan Hung Phat
 echo   Kiosk ID: CT-CATPCT-9A
 echo ==================================================================
 echo.
-echo [1] Chay ngam (Khong hien cua so CMD): chay file run_silent.vbs
-echo [2] Cai dat khoi dong cung Windows   : chay file install_autostart.bat
-echo [3] Xem log kiem tra truc tiep       : chay file run_debug.bat
+echo [1] Chay tu dong (Hien lich 3s roi tu dong an): AutoTicketAgent.exe
+echo [2] Cai dat khoi dong cung Windows           : install_autostart.bat
+echo [3] Xem log kiem tra truc tiep               : run_debug.bat
 echo.
-echo Dang khoi dong che do xem log mac dinh...
-"%~dp0AutoTicketAgent.exe" --show
+"%~dp0AutoTicketAgent.exe"
 pause

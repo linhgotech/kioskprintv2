@@ -34,9 +34,34 @@ function encodeRemainingLength(length) {
 }
 
 // ========================================================
+// 0. WORKING SCHEDULE CONFIGURATION (MON-FRI 7-11h, 13-17h)
+// ========================================================
+function isWorkingHours() {
+  const now = new Date();
+  const day = now.getDay(); // 0 is Sunday, 6 is Saturday
+  if (day === 0 || day === 6) return false;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const morningStart = 7 * 60; // 07:00
+  const morningEnd = 11 * 60;  // 11:00
+  const afternoonStart = 13 * 60; // 13:00
+  const afternoonEnd = 17 * 60;   // 17:00
+  return (minutes >= morningStart && minutes < morningEnd) || (minutes >= afternoonStart && minutes < afternoonEnd);
+}
+
+// ========================================================
 // 1. DIRECT EMQX CLOUD WSS CONNECTION (ZERO-AGENT SYNC)
 // ========================================================
 function connectEmqxCloud() {
+  if (!isWorkingHours()) {
+    if (wsCloud) {
+      try { wsCloud.close(); } catch (e) {}
+      wsCloud = null;
+    }
+    isCloudConnected = false;
+    setTimeout(connectEmqxCloud, 15000);
+    return;
+  }
+
   const wssUrl = `wss://${EMQX_CONFIG.host}:${EMQX_CONFIG.port}/mqtt`;
   console.log('[Background SW] Connecting to EMQX Cloud WSS:', wssUrl);
 
@@ -55,15 +80,16 @@ function connectEmqxCloud() {
 
     wsCloud.onclose = () => {
       isCloudConnected = false;
-      console.warn('[Background SW] Cloud MQTT closed. Reconnecting in 3s...');
-      setTimeout(connectEmqxCloud, 3000);
+      const delay = isWorkingHours() ? 3000 : 15000;
+      setTimeout(connectEmqxCloud, delay);
     };
 
     wsCloud.onerror = (err) => {
       isCloudConnected = false;
     };
   } catch (e) {
-    setTimeout(connectEmqxCloud, 4000);
+    const delay = isWorkingHours() ? 4000 : 15000;
+    setTimeout(connectEmqxCloud, delay);
   }
 }
 
@@ -342,8 +368,29 @@ setInterval(checkAgentHealth, 10000);
 checkAgentHealth();
 connectEmqxCloud();
 
-// MQTT Keep-Alive Heartbeat (PINGREQ: 0xC0, 0x00) every 20s
+// Periodic Working Hours Enforcement (Disconnects when outside office hours)
 setInterval(() => {
+  const working = isWorkingHours();
+  if (working && (!wsCloud || wsCloud.readyState !== WebSocket.OPEN)) {
+    connectEmqxCloud();
+  } else if (!working && wsCloud) {
+    try { wsCloud.close(); } catch (e) {}
+    wsCloud = null;
+    isCloudConnected = false;
+    console.log('[Background SW] Ngoài giờ hành chính - Tự động ngắt Cloud MQTT để tiết kiệm session.');
+  }
+}, 10000);
+
+// MQTT Keep-Alive Heartbeat (PINGREQ: 0xC0, 0x00) every 20s (Only during working hours)
+setInterval(() => {
+  if (!isWorkingHours()) {
+    if (wsCloud) {
+      try { wsCloud.close(); } catch (e) {}
+      wsCloud = null;
+    }
+    isCloudConnected = false;
+    return;
+  }
   if (isCloudConnected && wsCloud && wsCloud.readyState === WebSocket.OPEN) {
     try {
       wsCloud.send(new Uint8Array([0xC0, 0x00]));

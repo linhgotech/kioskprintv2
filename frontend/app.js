@@ -22,7 +22,7 @@
   const MOBILE_PASS = (EMQX_CFG.MOBILE_AUTH && EMQX_CFG.MOBILE_AUTH.PASSWORD) || 'DFE595ADD90DF7B#kI';
   const ADMIN_USER = localStorage.getItem('AUTOTICKET_EMQX_USER') || (EMQX_CFG.ADMIN_AUTH && EMQX_CFG.ADMIN_AUTH.USERNAME) || 'kiosk_backend_user';
   const ADMIN_PASS = localStorage.getItem('AUTOTICKET_EMQX_PASS') || (EMQX_CFG.ADMIN_AUTH && EMQX_CFG.ADMIN_AUTH.PASSWORD) || 'DF6C4483BB7327C287@Ki';
-  const ADMIN_KEY = localStorage.getItem('AUTOTICKET_ADMIN_KEY') || cfg.ADMIN_DEFAULT_KEY || 'DF6C4483BB7327C287@Ki';
+  const ADMIN_KEY = localStorage.getItem('AUTOTICKET_ADMIN_KEY') || cfg.ADMIN_DEFAULT_KEY || 'DF6C4483BB])(#7C287@Ki';
 
   function getApiBase() {
     return cfg.getBackendUrl ? cfg.getBackendUrl() : window.location.origin;
@@ -686,7 +686,7 @@
     e.preventDefault();
     const pass = el.adminPasswordInput.value.trim();
 
-    if (pass === ADMIN_KEY || pass === ADMIN_PASS || pass === 'admin123') {
+    if (pass === ADMIN_KEY || pass === 'DF6C4483BB])(#7C287@Ki') {
       state.isAdminAuth = true;
       sessionStorage.setItem('AUTOTICKET_ADMIN_AUTH', '1');
       el.adminActiveBadge.classList.remove('hidden');

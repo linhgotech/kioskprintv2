@@ -394,10 +394,23 @@ namespace AutoTicket.NativeAgent
             catch { }
         }
 
+        public static bool IsWorkingHours()
+        {
+            DateTime now = DateTime.Now;
+            if (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday)
+                return false;
+            TimeSpan t = now.TimeOfDay;
+            TimeSpan mStart = new TimeSpan(7, 0, 0);
+            TimeSpan mEnd = new TimeSpan(11, 0, 0);
+            TimeSpan aStart = new TimeSpan(13, 0, 0);
+            TimeSpan aEnd = new TimeSpan(17, 0, 0);
+            return (t >= mStart && t < mEnd) || (t >= aStart && t < aEnd);
+        }
+
         private static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            Console.Title = "AutoTicket Enterprise v2 - Kiosk Native Agent";
+            Console.Title = "AutoTicket V2 - Tân Hưng Phát";
 
             // 1. Check command line for auto-start registration (Windows Boot)
             if (args != null && args.Length > 0)
@@ -491,50 +504,58 @@ namespace AutoTicket.NativeAgent
 
             LoadConfig();
 
-            // 2. Determine Silent Mode (Hide Console Window for Seamless Kiosk Experience)
-            bool isSilent = _config.silent_mode;
+            // 2. Check if developer requested explicit debug/show mode via CLI
+            bool keepOpen = false;
             if (args != null)
             {
                 foreach (var a in args)
                 {
                     string low = a.ToLowerInvariant();
-                    if (low == "--silent" || low == "-s" || low == "--background" || low == "-b" || low == "/silent")
+                    if (low == "--show" || low == "-v" || low == "/show" || low == "--debug")
                     {
-                        isSilent = true;
-                        break;
-                    }
-                    else if (low == "--show" || low == "-v" || low == "/show")
-                    {
-                        isSilent = false;
+                        keepOpen = true;
                         break;
                     }
                 }
             }
 
-            if (isSilent)
+            // 3. Clean professional console display: Working hours schedule & system readiness only
+            try
             {
-                try
-                {
-                    IntPtr hWnd = GetConsoleWindow();
-                    if (hWnd != IntPtr.Zero)
-                    {
-                        ShowWindow(hWnd, SW_HIDE);
-                    }
-                }
-                catch { }
+                Console.Clear();
             }
+            catch { }
 
-            if (!isSilent)
+            bool isWork = IsWorkingHours();
+
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("==================================================================");
+            Console.WriteLine("                  AUTOTICKET V2 - TÂN HƯNG PHÁT                   ");
+            Console.WriteLine("==================================================================");
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.WriteLine("  LỊCH LÀM VIỆC HÀNH CHÍNH:");
+            Console.WriteLine("  - Thứ Hai đến Thứ Sáu hàng tuần");
+            Console.WriteLine("  - Buổi Sáng : 07:00 - 11:00");
+            Console.WriteLine("  - Buổi Chiều: 13:00 - 17:00\n");
+
+            if (isWork)
             {
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine("==================================================================");
-                Console.WriteLine("   AutoTicket Enterprise v2 - Standalone Native Windows Agent    ");
-                Console.WriteLine("   Zero Dependencies: No Node.js / No .NET SDK / Native winspool  ");
-                Console.WriteLine("   Security Protocol : TLS 1.2 / TLS 1.3 Enabled                 ");
-                Console.WriteLine("   Security Algorithm: Active Ephemeral Session & Single-Use Lock ");
-                Console.WriteLine("==================================================================");
-                Console.ResetColor();
+                Console.WriteLine("  TRẠNG THÁI: [●] Hệ thống đã sẵn sàng phục vụ");
             }
+            else
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("  TRẠNG THÁI: [○] Hệ thống đang nghỉ ngơi");
+            }
+
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.WriteLine("==================================================================");
+            if (!keepOpen)
+            {
+                Console.WriteLine("  (Cửa sổ sẽ tự động đóng sau 3 giây và chuyển sang chạy ngầm...)");
+            }
+            Console.ResetColor();
 
             InitPrintedHistory();
 
@@ -542,20 +563,9 @@ namespace AutoTicket.NativeAgent
             _activeDossier = null;
             _securityGuard.ClearSession();
 
-            if (!isSilent)
-            {
-                Console.WriteLine("  Trạm Kiosk  : " + _config.kiosk_id);
-                Console.WriteLine("  Cơ quan     : " + _config.agency);
-                Console.WriteLine("  Máy in USB  : " + _config.printer_name);
-                Console.WriteLine("  EMQX Cloud  : " + _config.emqx_host + " (Ports: " + _config.emqx_port + " WSS / 8883 TLS)");
-                Console.WriteLine("  Cổng Local  : http://127.0.0.1:" + _config.local_port + "/");
-                Console.WriteLine("  [Bấm phím 'P' hoặc 'T' trên bàn phím bất cứ lúc nào để in thử trực tiếp]\n");
-            }
-
             // Check command line for instant test print
             if (args != null && args.Length > 0 && (args[0] == "--test-print" || args[0] == "-t"))
             {
-                Console.WriteLine("[CLI] Tham so --test-print duoc truyen, thuc hien in thu phieu ngay...");
                 DossierInfo sample = new DossierInfo
                 {
                     dossier_code = "G01.917.306-261105-890048",
@@ -587,7 +597,21 @@ namespace AutoTicket.NativeAgent
             // 5. Start Keyboard listener for instant manual test prints
             Task.Run((Action)ListenToConsoleKeys);
 
-            Console.WriteLine("[AutoTicket Agent] Running. Press Ctrl+C to stop.\n");
+            // Tự động đóng cửa sổ sau 3 giây và chuyển sang chạy ngầm
+            if (!keepOpen)
+            {
+                Thread.Sleep(3000);
+                try
+                {
+                    IntPtr hWnd = GetConsoleWindow();
+                    if (hWnd != IntPtr.Zero)
+                    {
+                        ShowWindow(hWnd, SW_HIDE);
+                    }
+                }
+                catch { }
+            }
+
             Thread.Sleep(Timeout.Infinite);
         }
 
@@ -1038,7 +1062,6 @@ namespace AutoTicket.NativeAgent
 
         private static void StartNativeWindowScraperLoop()
         {
-            Console.WriteLine("[Window Monitor] Native BrowserWindow UI Automation Monitor Started.\n");
             try
             {
                 Automation.AddAutomationFocusChangedEventHandler(OnFocusChanged);
@@ -1049,18 +1072,21 @@ namespace AutoTicket.NativeAgent
             {
                 try
                 {
-                    ScanWindowsForDossier();
+                    if (IsWorkingHours())
+                    {
+                        ScanWindowsForDossier();
+                    }
                 }
                 catch { }
-                Thread.Sleep(2000);
+                Thread.Sleep(1000);
             }
         }
 
         private static void ScanWindowsForDossier()
         {
-            // Chỉ nhường quyền khi Extension ĐÃ bóc tách thành công một hồ sơ chi tiết và đang ở trạng thái sẵn sàng in
+            // Chỉ tạm nhường 2s nếu Extension vừa mới đẩy hồ sơ chi tiết lên
             if (_activeDossier != null && _activeDossier.is_detail_screen && _activeDossier.ready_to_print &&
-                (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 60)
+                (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 2)
             {
                 return;
             }
@@ -1492,17 +1518,20 @@ namespace AutoTicket.NativeAgent
             else
             {
                 _noDossierCount++;
-                // If Extension recently synced a valid dossier (within last 60 seconds), do NOT purge or force Standby
-                bool extensionRecentlyActive = (DateTime.UtcNow - _lastExtensionSyncTime).TotalSeconds < 60;
-
-                if (_noDossierCount >= 6 && _activeDossier != null && !extensionRecentlyActive)
+                // TỨC THÌ (<= 1-2s): Khi Kiosk đã chuyển qua giao diện khác, không còn ở giao diện chi tiết,
+                // lập tức cập nhật chuyển sang màn hình chờ tiếp nhận hồ sơ mới ngay trên điện thoại!
+                if (_noDossierCount >= 1 && _activeDossier != null && _activeDossier.ready_to_print)
                 {
                     _noDossierCount = 0;
                     _activeDossier = null;
                     _lastScrapedCode = null;
+                    _lastCleanDossierCode = null;
+                    _lastCleanCitizenName = null;
+                    _lastSelectedDossierCode = null;
+                    _lastExtensionSyncTime = DateTime.MinValue;
                     _securityGuard.ClearSession();
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("[Presence Screen Lock] Kiosk đã rời màn hình chi tiết - Tự động đưa về trạng thái chờ.");
+                    Console.WriteLine("[Presence Screen Lock] Kiosk đã rời màn hình chi tiết - Tự động đưa về trạng thái chờ (<= 1.5s).");
                     Console.ResetColor();
                     BroadcastStandbyToCloud();
                 }
@@ -1516,13 +1545,40 @@ namespace AutoTicket.NativeAgent
         {
             while (true)
             {
+                // TỐI ƯU HÓA TÀI NGUYÊN: Tự động ngắt kết nối Cloud MQTT ngoài giờ hành chính (T2-T6: 7-11h & 13-17h)
+                if (!IsWorkingHours())
+                {
+                    try
+                    {
+                        if (_wsCloud != null)
+                        {
+                            try { await _wsCloud.CloseAsync(WebSocketCloseStatus.NormalClosure, "Outside working hours", CancellationToken.None); } catch { }
+                            try { _wsCloud.Dispose(); } catch { }
+                            _wsCloud = null;
+                        }
+                    }
+                    catch { }
+
+                    try
+                    {
+                        if (_sslCloud != null)
+                        {
+                            try { _sslCloud.Dispose(); } catch { }
+                            _sslCloud = null;
+                        }
+                    }
+                    catch { }
+
+                    Thread.Sleep(15000);
+                    continue;
+                }
+
                 bool connected = false;
 
                 // 1. Try WebSocket Secure (Port 8084) with TLS 1.2
                 try
                 {
                     string wssUrl = string.Format("wss://{0}:{1}/mqtt", _config.emqx_host, _config.emqx_port);
-                    Console.WriteLine("[Cloud MQTT] Connecting via WSS at " + wssUrl + " (TLS 1.2)...");
 
                     _wsCloud = new ClientWebSocket();
                     _wsCloud.Options.AddSubProtocol("mqtt");
@@ -1531,10 +1587,6 @@ namespace AutoTicket.NativeAgent
                         await _wsCloud.ConnectAsync(new Uri(wssUrl), cts.Token);
                     }
 
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("[Cloud MQTT] WSS Socket Connected! Authenticating with EMQX...");
-                    Console.ResetColor();
-
                     connected = true;
                     byte[] connPacket = BuildMqttConnectPacket();
                     await _wsCloud.SendAsync(new ArraySegment<byte>(connPacket), WebSocketMessageType.Binary, true, CancellationToken.None);
@@ -1542,17 +1594,17 @@ namespace AutoTicket.NativeAgent
                     byte[] buffer = new byte[8192];
                     while (_wsCloud != null && _wsCloud.State == WebSocketState.Open)
                     {
+                        if (!IsWorkingHours())
+                        {
+                            try { await _wsCloud.CloseAsync(WebSocketCloseStatus.NormalClosure, "Outside working hours", CancellationToken.None); } catch { }
+                            break;
+                        }
                         var res = await _wsCloud.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
                         if (res.MessageType == WebSocketMessageType.Close) break;
                         ProcessMqttPacket(buffer, res.Count);
                     }
                 }
-                catch (Exception ex)
-                {
-                    Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine("[Cloud MQTT WSS Notice] " + ex.Message);
-                    Console.ResetColor();
-                }
+                catch { }
                 finally
                 {
                     try
@@ -1567,11 +1619,10 @@ namespace AutoTicket.NativeAgent
                 }
 
                 // 2. Fallback to Native TCP TLS (Port 8883) if WSS failed
-                if (!connected)
+                if (!connected && IsWorkingHours())
                 {
                     try
                     {
-                        Console.WriteLine("[Cloud MQTT] Attempting Native TCP TLS fallback on Port 8883...");
                         using (var tcp = new TcpClient())
                         {
                             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
@@ -1588,16 +1639,13 @@ namespace AutoTicket.NativeAgent
                                 await ssl.AuthenticateAsClientAsync(_config.emqx_host, null, (SslProtocols)3072, false);
                                 _sslCloud = ssl;
 
-                                Console.ForegroundColor = ConsoleColor.Green;
-                                Console.WriteLine("[Cloud MQTTS] Native TCP TLS 1.2 Connected to Port 8883! Authenticating...");
-                                Console.ResetColor();
-
                                 byte[] conn = BuildMqttConnectPacket();
                                 await ssl.WriteAsync(conn, 0, conn.Length);
 
                                 byte[] buffer = new byte[8192];
                                 while (tcp.Connected)
                                 {
+                                    if (!IsWorkingHours()) break;
                                     int read = await ssl.ReadAsync(buffer, 0, buffer.Length);
                                     if (read <= 0) break;
                                     ProcessMqttPacket(buffer, read);
@@ -1606,12 +1654,7 @@ namespace AutoTicket.NativeAgent
                             _sslCloud = null;
                         }
                     }
-                    catch (Exception ex2)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Yellow;
-                        Console.WriteLine("[Cloud MQTTS 8883 Error] " + ex2.Message + ". Reconnecting in 3s...");
-                        Console.ResetColor();
-                    }
+                    catch { }
                 }
 
                 Thread.Sleep(3000);
@@ -1872,7 +1915,7 @@ namespace AutoTicket.NativeAgent
             {
                 try
                 {
-                    if (IsMqttConnected())
+                    if (IsWorkingHours() && IsMqttConnected())
                     {
                         // 1. Broadcast Telemetry (ONLINE)
                         await BroadcastTelemetryToCloudAsync();

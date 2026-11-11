@@ -586,6 +586,11 @@
       // CASE 2: ĐANG Ở MÀN HÌNH CHI TIẾT (HÌNH 2)
       // ----------------------------------------------------
       if (!isDetailScreen()) {
+        // TỨC THÌ: Nếu vừa rời màn hình chi tiết, lập tức phát Standby đồng bộ điện thoại trong < 1 giây!
+        if (lastScreenType === 'DETAIL' || (currentDossier && currentDossier.ready_to_print)) {
+          lastScreenType = 'STANDBY';
+          notifyAgentAndCloudStandby();
+        }
         return null;
       }
 
@@ -1225,6 +1230,34 @@
     });
   }
 
-  setInterval(runScrapeCycle, 2000);
+  // ========================================================
+  // 11. INSTANT SCREEN DEPARTURE HOOKS (<= 1s - 3s)
+  // ========================================================
+  window.addEventListener('beforeunload', () => {
+    notifyAgentAndCloudStandby();
+  });
+  window.addEventListener('popstate', () => {
+    scheduleScrape(50);
+  });
+  window.addEventListener('hashchange', () => {
+    scheduleScrape(50);
+  });
+
+  // Intercept history.pushState & history.replaceState for SPA transitions
+  try {
+    const origPushState = history.pushState;
+    history.pushState = function() {
+      origPushState.apply(this, arguments);
+      scheduleScrape(50);
+    };
+    const origReplaceState = history.replaceState;
+    history.replaceState = function() {
+      origReplaceState.apply(this, arguments);
+      scheduleScrape(50);
+    };
+  } catch (e) {}
+
+  // Scrape cycle interval: 800ms (High-responsiveness screen departure)
+  setInterval(runScrapeCycle, 800);
 
 })();

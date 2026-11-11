@@ -16,4 +16,3 @@ if %ERRORLEVEL% EQU 0 (
 ) else (
     echo [BUILD FAILED] Compilation error.
 )
-pause

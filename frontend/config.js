@@ -35,8 +35,8 @@ window.AUTOTICKET_CONFIG = {
     QR_SLIDING_WINDOW_SEC: 60    // Max age of signed QR token
   },
 
-  // Admin Master Key (Session Auth)
-  ADMIN_DEFAULT_KEY: 'DF6C4483BB7327C287@Ki',
+  // Admin Master Key (Login Auth)
+  ADMIN_DEFAULT_KEY: 'DF6C4483BB])(#7C287@Ki',
 
   // Backend API URL Discovery
   getBackendUrl: function () {
