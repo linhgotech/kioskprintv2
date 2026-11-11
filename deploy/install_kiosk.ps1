@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     AutoTicket Enterprise v2 - 60-Second Kiosk Station Rollout Script
 .DESCRIPTION
@@ -117,10 +117,77 @@ if (Test-Path $startupFolder) {
 Write-Host "`nKhởi chạy AutoTicketAgent ở chế độ chạy ngầm ngay bây giờ..." -ForegroundColor Cyan
 Start-Process -FilePath $targetBin -ArgumentList "--silent"
 
+# 6. Standardize Microsoft Edge for Kiosk Mode
+Write-Host "`n[6/6] Chuẩn hóa trình duyệt Microsoft Edge làm mặc định trên trạm Kiosk..." -ForegroundColor Cyan
+
+# Copy Extension to permanent ProgramData location
+$targetExtDir = Join-Path $installDir "extension"
+$sourceExtDir = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK\extension"
+if (-not (Test-Path $sourceExtDir)) {
+    $sourceExtDir = Join-Path $PSScriptRoot "..\extension"
+}
+if (Test-Path $sourceExtDir) {
+    Copy-Item -Path $sourceExtDir -Destination $targetExtDir -Recurse -Force
+    Write-Host " -> Đã sao chép Extension vào: $targetExtDir" -ForegroundColor Green
+}
+
+# Copy Edge launcher bat
+$launcherBatSource = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK\start_edge_kiosk.bat"
+if (Test-Path $launcherBatSource) {
+    Copy-Item -Path $launcherBatSource -Destination (Join-Path $installDir "start_edge_kiosk.bat") -Force
+}
+
+# Apply Edge Kiosk Policies (Disable sleeping tabs for portal, disable first run)
+try {
+    $edgePolicyKey = "HKCU:\Software\Policies\Microsoft\Edge"
+    if (-not (Test-Path $edgePolicyKey)) { New-Item -Path $edgePolicyKey -Force | Out-Null }
+    Set-ItemProperty -Path $edgePolicyKey -Name "HideFirstRunExperience" -Value 1 -Type DWord
+    Set-ItemProperty -Path $edgePolicyKey -Name "BackgroundModeEnabled" -Value 1 -Type DWord
+    Set-ItemProperty -Path $edgePolicyKey -Name "AutoImportAtFirstRun" -Value 0 -Type DWord
+    Set-ItemProperty -Path $edgePolicyKey -Name "RestoreOnStartup" -Value 4 -Type DWord
+
+    $sleepBlockKey = "HKCU:\Software\Policies\Microsoft\Edge\SleepingTabsBlockedForUrls"
+    if (-not (Test-Path $sleepBlockKey)) { New-Item -Path $sleepBlockKey -Force | Out-Null }
+    Set-ItemProperty -Path $sleepBlockKey -Name "1" -Value "https://dichvucong.dancuquocgia.gov.vn" -Type String
+    Set-ItemProperty -Path $sleepBlockKey -Name "2" -Value "https://*.dancuquocgia.gov.vn" -Type String
+
+    $restoreUrlKey = "HKCU:\Software\Policies\Microsoft\Edge\RestoreOnStartupURLs"
+    if (-not (Test-Path $restoreUrlKey)) { New-Item -Path $restoreUrlKey -Force | Out-Null }
+    Set-ItemProperty -Path $restoreUrlKey -Name "1" -Value "https://dichvucong.dancuquocgia.gov.vn/portal/p/home/ho-so.html" -Type String
+    Write-Host " -> Đã thiết lập chính sách Microsoft Edge Kiosk (Chặn sleep tab, tắt popup rác)" -ForegroundColor Green
+} catch {
+    Write-Host " -> Ghi chú: Cần quyền Administrator để áp dụng toàn bộ Edge Policy HKLM." -ForegroundColor Yellow
+}
+
+# Create Desktop Shortcut for Edge Kiosk
+try {
+    $edgeExe = ""
+    if (Test-Path "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe") {
+        $edgeExe = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+    } elseif (Test-Path "C:\Program Files\Microsoft\Edge\Application\msedge.exe") {
+        $edgeExe = "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+    }
+
+    if ($edgeExe) {
+        $desktopPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Desktop)
+        $wshShell = New-Object -ComObject WScript.Shell
+        $shortcut = $wshShell.CreateShortcut((Join-Path $desktopPath "Tra Cuu Dich Vu Cong (Kiosk Edge).lnk"))
+        $shortcut.TargetPath = $edgeExe
+        $shortcut.Arguments = "--app=""https://dichvucong.dancuquocgia.gov.vn/portal/p/home/ho-so.html"" --load-extension=""$targetExtDir"" --no-first-run --no-default-browser-check --disable-session-crashed-bubble"
+        $shortcut.IconLocation = "$edgeExe,0"
+        $shortcut.Description = "Cổng Dịch Vụ Công Bộ Công An (Microsoft Edge Kiosk Mode)"
+        $shortcut.Save()
+        Write-Host " -> Đã tạo phím tắt Desktop khởi chạy Microsoft Edge Kiosk tối ưu" -ForegroundColor Green
+    }
+} catch {
+    Write-Host " -> Không thể tạo shortcut desktop: $_" -ForegroundColor Yellow
+}
+
 Write-Host "`n==========================================================================" -ForegroundColor Red
 Write-Host " HOÀN TẤT TRIỂN KHAI TRẠM KIOSK THÀNH CÔNG!" -ForegroundColor Green
 Write-Host " Kiosk ID        : $KioskId" -ForegroundColor White
 Write-Host " Thư mục cài đặt : $installDir" -ForegroundColor White
 Write-Host " Máy in nhiệt    : $selectedPrinterName" -ForegroundColor White
+Write-Host " Trình duyệt     : Microsoft Edge (Tối ưu hóa Kiosk App & Chặn sleep tab)" -ForegroundColor White
 Write-Host " Trạng thái      : Chạy ngầm 100%, tự bật khi mở máy, không cần mở port firewall." -ForegroundColor Green
 Write-Host "==========================================================================" -ForegroundColor Red

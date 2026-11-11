@@ -18,6 +18,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Automation;
+using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace AutoTicket.NativeAgent
@@ -1003,6 +1004,9 @@ namespace AutoTicket.NativeAgent
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
@@ -1104,6 +1108,25 @@ namespace AutoTicket.NativeAgent
                 string c = cls.ToString();
 
                 bool match = false;
+
+                // 1. Kiểm tra Process: Ưu tiên nhận diện Microsoft Edge (msedge) trên trạm Kiosk
+                uint pid = 0;
+                GetWindowThreadProcessId(hWnd, out pid);
+                if (pid > 0)
+                {
+                    try
+                    {
+                        var proc = Process.GetProcessById((int)pid);
+                        string procName = proc.ProcessName.ToLower();
+                        if (procName == "msedge" || procName == "chrome")
+                        {
+                            match = true;
+                        }
+                    }
+                    catch { }
+                }
+
+                // 2. Kiểm tra Tiêu đề cửa sổ (Window Title)
                 if (!string.IsNullOrEmpty(t))
                 {
                     if (t.IndexOf("BrowserWindow", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -1115,8 +1138,9 @@ namespace AutoTicket.NativeAgent
                         t.IndexOf("Cấp đổi", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         t.IndexOf("Bộ Công An", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         t.IndexOf("Kiosk", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        t.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        t.IndexOf("Edge", StringComparison.OrdinalIgnoreCase) >= 0)
+                        t.IndexOf("Edge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        t.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         match = true;
                     }
