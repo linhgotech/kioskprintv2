@@ -70,6 +70,16 @@
       border-radius: 1.25rem;
     }
 
+    /* Glassmorphism System Modal */
+    .glass-modal {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(226, 232, 240, 0.8);
+      border-radius: 1.5rem;
+    }
+
     /* Radar Pulse Animation */
     @keyframes radarPulse {
       0% { transform: scale(0.85); opacity: 0.9; }
@@ -335,17 +345,6 @@
         Máy in nhiệt tại trạm Kiosk đã nhả phiếu tiếp nhận hồ sơ. Vui lòng nhận phiếu tại khay in.
       </p>
 
-      <div class="bg-white border border-slate-200 p-4 rounded-xl text-xs font-mono w-full text-left space-y-1.5 shadow-sm">
-        <div class="flex justify-between text-slate-500">
-          <span>Yêu cầu (UUID):</span>
-          <span id="succReqId" class="text-slate-800 truncate max-w-[170px] font-bold">--</span>
-        </div>
-        <div class="flex justify-between text-slate-500">
-          <span>Độ trễ xử lý:</span>
-          <span id="succLatency" class="text-emerald-600 font-bold">--ms</span>
-        </div>
-      </div>
-
       <p class="text-xs text-slate-500">
         Tự trở về trang chủ sau <span id="succCountdown" class="font-bold text-red-600 text-sm">5</span> giây...
       </p>
@@ -373,30 +372,30 @@
     <div id="view-admin" class="hidden flex-col space-y-6 max-w-4xl w-full">
       
       <!-- Admin Top Bar -->
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+      <div class="flex items-center justify-between border-b border-slate-300 pb-3">
         <div>
           <h2 class="text-base font-black text-slate-900 flex items-center space-x-2">
             <span>Bảng Điều Khiển Quản Trị Trạm Kiosk</span>
           </h2>
-          <p class="text-xs text-slate-500">Giám sát Real-time & Xuất Tem Nhãn QR Ký Số</p>
+          <p class="text-xs text-slate-600 font-medium">Giám sát Real-time & Xuất Tem Nhãn QR Ký Số</p>
         </div>
-        <button onclick="adminLogout()" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 rounded-lg text-xs font-bold transition">
+        <button onclick="adminLogout()" class="px-3.5 py-1.5 bg-red-50 hover:bg-red-100 border border-red-300 text-red-700 rounded-lg text-xs font-bold transition shadow-sm">
           Đăng Xuất
         </button>
       </div>
 
       <!-- Admin Tabs -->
-      <div class="flex space-x-2 border-b border-slate-200 text-xs font-bold">
-        <button onclick="switchAdminSubTab('grid')" id="atab-btn-grid" class="py-2.5 px-3 border-b-2 border-red-600 text-red-600">
+      <div class="flex space-x-2 border-b border-slate-300 text-xs font-bold">
+        <button onclick="switchAdminSubTab('grid')" id="atab-btn-grid" class="py-2.5 px-3 border-b-2 border-red-600 text-red-700 font-black">
           Mạng Lưới Kiosk
         </button>
-        <button onclick="switchAdminSubTab('qrstudio')" id="atab-btn-qrstudio" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
+        <button onclick="switchAdminSubTab('qrstudio')" id="atab-btn-qrstudio" class="py-2.5 px-3 border-b-2 border-transparent text-slate-700 hover:text-slate-950 font-bold">
           Xưởng Tem Nhãn A6
         </button>
-        <button onclick="switchAdminSubTab('crud')" id="atab-btn-crud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
+        <button onclick="switchAdminSubTab('crud')" id="atab-btn-crud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-700 hover:text-slate-950 font-bold">
           Danh Sách Trạm
         </button>
-        <button onclick="switchAdminSubTab('cloud')" id="atab-btn-cloud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-500 hover:text-slate-900">
+        <button onclick="switchAdminSubTab('cloud')" id="atab-btn-cloud" class="py-2.5 px-3 border-b-2 border-transparent text-slate-700 hover:text-slate-950 font-bold">
           Cài Đặt Cloud & API
         </button>
       </div>
@@ -473,18 +472,18 @@
 
       <!-- SUBTAB 3: KIOSK FLEET CRUD -->
       <div id="asubtab-crud" class="hidden space-y-4">
-        <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+        <div class="overflow-x-auto bg-white border border-slate-300 rounded-xl shadow-sm">
           <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-200">
+            <thead class="bg-slate-100 text-slate-800 uppercase font-black border-b border-slate-300">
               <tr>
-                <th class="p-3">Mã Trạm</th>
-                <th class="p-3">Tên Trạm</th>
-                <th class="p-3">Cơ Quan</th>
-                <th class="p-3">Secret Key</th>
-                <th class="p-3 text-center">Thao Tác</th>
+                <th class="p-3 text-slate-900 font-bold">Mã Trạm</th>
+                <th class="p-3 text-slate-900 font-bold">Tên Trạm</th>
+                <th class="p-3 text-slate-900 font-bold">Cơ Quan</th>
+                <th class="p-3 text-slate-900 font-bold">Secret Key</th>
+                <th class="p-3 text-center text-slate-900 font-bold">Thao Tác</th>
               </tr>
             </thead>
-            <tbody id="adminCrudTableBody" class="divide-y divide-slate-100 text-slate-800"></tbody>
+            <tbody id="adminCrudTableBody" class="divide-y divide-slate-200 text-slate-900"></tbody>
           </table>
         </div>
       </div>
@@ -519,6 +518,24 @@
     </div>
 
   </main>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: GLASSMORPHISM SYSTEM ALERT DIALOG                 -->
+  <!-- ======================================================== -->
+  <div id="modal-glass-alert" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="glass-modal max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/10 border-2 border-amber-500/40 text-amber-600 flex items-center justify-center text-2xl shadow-sm">
+        ℹ️
+      </div>
+      <h3 class="text-base font-black text-slate-900" id="glassAlertTitle">Thông Báo Hệ Thống</h3>
+      <p class="text-xs text-slate-600 leading-relaxed font-medium" id="glassAlertMessage">
+        Phiên in hồ sơ này đã hoàn tất hoặc không còn hiệu lực. Vui lòng thao tác chọn hồ sơ mới tại quầy Kiosk.
+      </p>
+      <button onclick="handleGlassAlertOk()" class="btn-3d-red w-full py-3 text-white font-bold rounded-xl text-sm transition shadow-lg">
+        ĐỒNG Ý
+      </button>
+    </div>
+  </div>
 
   <!-- ======================================================== -->
   <!-- MODAL: ADMIN LOGIN (Triggered by 3D User Icon)           -->

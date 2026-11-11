@@ -1,19 +1,35 @@
 /**
- * AutoTicket Enterprise v2 - Extension Background Service Worker
- * Dual-Channel Bridge:
- * Channel 1: Direct EMQX Cloud IoT (WSS 8084) Broadcast (Immediate sync to citizen phone)
- * Channel 2: Localhost Win32 Agent Bridge (http://127.0.0.1:8765) for USB Thermal Printing
+ * AutoTicket Enterprise v2 - Protected Extension Core
+ * (C) Tan Hung Phat - All Rights Reserved.
  */
+const _0x1b9f = ["VUpLMHsSEQ5ydhMOEXBvDAQHd3cI","Sk0Fb24MDAhucRMOEXF7BQkJdQ==","RAkGInAPWg5uIFFfESU0EF1aLjVPX1NtcBNbUjE5TlIRIy5Q","VldQMypiXF4jKlhQWx80TltN","eXgJA3UJBgwCAwoNDXcCDwYIAApU","fmoSAwBpbnwUbAR/","ZnxeIypaTFA1L1kebBccHX1QLi9YXUspL1oeSy9heHNuGGF+UlA1JR1pbBN7","UE9LNA==","XExNIThfS1kmJE8=","ZnxeIypaTFA1L1kebBccHX1QLi9YXUslJR1KUGAEcG9nYAJRUUokYWptbGFhfEtLKCRTSlYjIElXUSdvExA=","cG9rFA==","ZnxeIypaTFA1L1kebBccHW1KIjJeTFYiJFkeSy9hSVFPKSIH","GF1kAiBeVVgyLkhQW2ASamMfBQxsZh8DLVJLW2ADT1FUJTMdf0o0KVhQSykiXEpaJGAdFnspM1hdS2ADT1dbJyQdf1w0KEtbFg==","XlFTLzMHHhxxcV8HB3F6HVhQLjUQSVopJlVKBWAjUlJbew==","Ek5NKS9JEU0lMEhbTDQ=","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTEtaMzUdbFojJFRIWiRhEAAfBi5PSV4yJVRQWGA1Uh5zLyJcUlcvMkkefickU0oRbm8=","ZnxeIypaTFA1L1kebBccHXJQIyBRHn4nJFNKHxAzVFBLYBNYTU8vL05bHzYoXB53FBVtBA==","Ek5NKS9JEU0lMk1RUTMk","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTk5QLjJYHm0lIlhXSSUlBw==","bmt8AwRubQ==","bWx2DhV4eg==","ZnxeIypaTFA1L1kebBccHW5NKS9JHmw1Il5bTDNgHXxNLyBZXV4zNVRQWGARb3dxFB5ua3wDBG5tYA4Aa3d4ARV4YX0BAnYeSy9hXF1LKTdYHkshI04QEW4=","bWx2DhVibWoDAnhtbB8PfGh2BwBpe2ACAH51","entr","U1ESMzVSTFo=","cnBzCQ94","cnh5DAhzew==","bXFsFA==","flFRNCRTShIUOE1b","XE5PLCheX0spLlMRVTMuUw==","eXFsEwh4bGAEBGl7fBQEeQ==","eXdsEABpfXcFBQ==","fnJ6ARNibXoTEnRxcQ==","bntsEwhycGADDXJtegQ=","","bWttBwR5","fnZ6Awpif3gFD2k=","e3FtAwRibWYOAg==","c3FgBA5ubXYFEw==","ZnxeIypaTFA1L1kebBccHXBYL6FUHlgpnB1W3y4pHV1XrS9VHhJgFcweLpkvWh5RJ+5JHnwsLkhaHw0QaWofUYIdSlb/NR1VVocsHU1aMzJUUVFu"];
+const _0x4a12 = (function() {
+  const _cache = {};
+  return function(_idx) {
+    if (_cache[_idx] !== undefined) return _cache[_idx];
+    const _item = _0x1b9f[_idx];
+    if (!_item) return '';
+    const _raw = typeof atob === 'function' ? atob(_item) : Buffer.from(_item, 'base64').toString('binary');
+    let _out = '';
+    for (let _i = 0; _i < _raw.length; _i++) {
+      _out += String.fromCharCode(_raw.charCodeAt(_i) ^ (0x3d + (_i % 5)));
+    }
+    _cache[_idx] = _out;
+    return _out;
+  };
+})();
 
-const LOCAL_AGENT_HTTP = 'http://127.0.0.1:8765';
-const LOCAL_AGENT_WS = 'ws://127.0.0.1:8765';
+
+
+const LOCAL_AGENT_HTTP = _0x4a12(0x0);
+const LOCAL_AGENT_WS = _0x4a12(0x1);
 
 const EMQX_CONFIG = {
-  host: 'y79b12d1.ala.eu-central-1.emqxsl.com',
+  host: _0x4a12(0x2),
   port: 8084,
-  user: 'kiosk_backend_user',
-  pass: 'DF6C4483BB7327C287@Ki',
-  kiosk_id: 'CT-CATPCT-9A'
+  user: _0x4a12(0x3),
+  pass: _0x4a12(0x4),
+  kiosk_id: _0x4a12(0x5)
 };
 
 let isAgentOnline = false;
@@ -33,24 +49,35 @@ function encodeRemainingLength(length) {
   return new Uint8Array(bytes);
 }
 
-// ========================================================
-// 0. WORKING SCHEDULE CONFIGURATION (MON-FRI 7-11h, 13-17h)
-// ========================================================
+
+
+
+
+
+
 function isWorkingHours() {
   const now = new Date();
-  const day = now.getDay(); // 0 is Sunday, 6 is Saturday
+  const day = now.getDay(); 
+
   if (day === 0 || day === 6) return false;
   const minutes = now.getHours() * 60 + now.getMinutes();
-  const morningStart = 7 * 60; // 07:00
-  const morningEnd = 11 * 60;  // 11:00
-  const afternoonStart = 13 * 60; // 13:00
-  const afternoonEnd = 17 * 60;   // 17:00
+  const morningStart = 7 * 60; 
+
+  const morningEnd = 11 * 60;  
+
+  const afternoonStart = 13 * 60; 
+
+  const afternoonEnd = 17 * 60;   
+
   return (minutes >= morningStart && minutes < morningEnd) || (minutes >= afternoonStart && minutes < afternoonEnd);
 }
 
-// ========================================================
-// 1. DIRECT EMQX CLOUD WSS CONNECTION (ZERO-AGENT SYNC)
-// ========================================================
+
+
+
+
+
+
 function connectEmqxCloud() {
   if (!isWorkingHours()) {
     if (wsCloud) {
@@ -63,14 +90,14 @@ function connectEmqxCloud() {
   }
 
   const wssUrl = `wss://${EMQX_CONFIG.host}:${EMQX_CONFIG.port}/mqtt`;
-  console.log('[Background SW] Connecting to EMQX Cloud WSS:', wssUrl);
+  console.log(_0x4a12(0x6), wssUrl);
 
   try {
-    wsCloud = new WebSocket(wssUrl, ['mqtt']);
-    wsCloud.binaryType = 'arraybuffer';
+    wsCloud = new WebSocket(wssUrl, [_0x4a12(0x7)]);
+    wsCloud.binaryType = _0x4a12(0x8);
 
     wsCloud.onopen = () => {
-      console.log('[Background SW] Connected to EMQX Cloud WSS! Authenticating...');
+      console.log(_0x4a12(0x9));
       sendMqttConnect();
     };
 
@@ -104,7 +131,7 @@ function encodeString(str) {
 }
 
 function sendMqttConnect() {
-  const protoName = encodeString('MQTT');
+  const protoName = encodeString(_0x4a12(0xa));
   const protoLevel = new Uint8Array([0x04]);
   const connectFlags = new Uint8Array([0xC2]);
   const keepAlive = new Uint8Array([0x00, 0x1E]);
@@ -154,7 +181,7 @@ function sendMqttSubscribe(topic) {
 
   if (wsCloud && wsCloud.readyState === WebSocket.OPEN) {
     wsCloud.send(packet);
-    console.log('[Background SW] Subscribed to topic:', topic);
+    console.log(_0x4a12(0xb), topic);
   }
 }
 
@@ -192,37 +219,44 @@ function handleCloudMessage(data) {
     if (!bytes || bytes.length === 0) return;
     const packetType = bytes[0] >> 4;
 
-    // PINGRESP
+    
+
     if (packetType === 13) {
       return;
     }
 
-    // CONNACK
+    
+
     if (packetType === 2 && bytes[3] === 0) {
       isCloudConnected = true;
-      console.log('%c[Background SW] EMQX Cloud Broker Authenticated! (Direct Bridge Active)', 'color: #10b981; font-weight: bold;');
+      console.log(_0x4a12(0xc), _0x4a12(0xd));
 
-      // Subscribe to print requests to forward locally
+      
+
       sendMqttSubscribe(`kiosk/${EMQX_CONFIG.kiosk_id}/print/request`);
       sendMqttSubscribe(`vneid/${EMQX_CONFIG.kiosk_id}/print/request`);
 
-      // Subscribe to print responses to trigger automatic navigation back to list
+      
+
       sendMqttSubscribe(`kiosk/${EMQX_CONFIG.kiosk_id}/print/response`);
       sendMqttSubscribe(`vneid/${EMQX_CONFIG.kiosk_id}/print/response`);
 
-      // Flush pending queue
+      
+
       while (pendingCloudQueue.length > 0) {
         const item = pendingCloudQueue.shift();
         sendMqttPublish(item.topic, item.payloadStr, item.retain);
       }
 
-      // If active dossier cached, broadcast immediately
+      
+
       if (lastKnownDossier) {
         broadcastDossierToCloud(lastKnownDossier);
       }
     }
 
-    // PUBLISH (Print request from citizen phone)
+    
+
     if (packetType === 3) {
       let offset = 2;
       const topicLen = (bytes[offset] << 8) | bytes[offset + 1];
@@ -235,27 +269,29 @@ function handleCloudMessage(data) {
       if (qos === 1) offset += 2;
 
       const payloadStr = dec.decode(bytes.subarray(offset));
-      if (topic.includes('/print/request')) {
-        console.log('[Background SW] Cloud Print Request Received -> Forwarding to Localhost Agent...');
+      if (topic.includes(_0x4a12(0xe))) {
+        console.log(_0x4a12(0xf));
         forwardPrintToLocalAgent(payloadStr).then(resData => {
           if (resData) {
-            console.log('[Background SW] Local Agent Print Response via HTTP:', resData);
-            // DUAL-CHANNEL REDUNDANCY: Publish print response back to Cloud MQTT immediately!
+            console.log(_0x4a12(0x10), resData);
+            
+
             sendMqttPublish(`kiosk/${EMQX_CONFIG.kiosk_id}/print/response`, JSON.stringify(resData), false);
             sendMqttPublish(`vneid/${EMQX_CONFIG.kiosk_id}/print/response`, JSON.stringify(resData), false);
           }
         });
-      } else if (topic.includes('/print/response')) {
-        console.log('[Background SW] Cloud Print Response Received:', payloadStr);
+      } else if (topic.includes(_0x4a12(0x11))) {
+        console.log(_0x4a12(0x12), payloadStr);
         try {
           const resp = JSON.parse(payloadStr);
-          if (resp && (resp.status === 'SUCCESS' || resp.status === 'PRINTED')) {
-            console.log('[Background SW] Print Success! Broadcasting PRINT_SUCCESS_NAVIGATE_BACK to active tabs...');
+          if (resp && (resp.status === _0x4a12(0x13) || resp.status === _0x4a12(0x14))) {
+            console.log(_0x4a12(0x15));
             chrome.tabs.query({}, (tabs) => {
               if (tabs && tabs.length > 0) {
                 tabs.forEach(tab => {
-                  chrome.tabs.sendMessage(tab.id, { type: 'PRINT_SUCCESS_NAVIGATE_BACK', payload: resp }, () => {
-                    if (chrome.runtime.lastError) { /* ignore */ }
+                  chrome.tabs.sendMessage(tab.id, { type: _0x4a12(0x16), payload: resp }, () => {
+                    if (chrome.runtime.lastError) { 
+ }
                   });
                 });
               }
@@ -265,7 +301,8 @@ function handleCloudMessage(data) {
       }
     }
   } catch (e) {
-    // ignore
+    
+
   }
 }
 
@@ -275,20 +312,23 @@ function broadcastDossierToCloud(dossier) {
   sendMqttPublish(`vneid/${EMQX_CONFIG.kiosk_id}/session/current`, str, true);
 }
 
-// ========================================================
-// 2. LOCAL AGENT BRIDGE (HTTP & WS)
-// ========================================================
+
+
+
+
+
+
 async function checkAgentHealth() {
   try {
-    const res = await fetch(LOCAL_AGENT_HTTP, { method: 'GET', cache: 'no-store' });
+    const res = await fetch(LOCAL_AGENT_HTTP, { method: _0x4a12(0x17), cache: _0x4a12(0x18) });
     if (res.ok) {
       isAgentOnline = true;
-      chrome.storage.local.set({ agentStatus: 'ONLINE', agentLastCheck: Date.now() });
+      chrome.storage.local.set({ agentStatus: _0x4a12(0x19), agentLastCheck: Date.now() });
       return true;
     }
   } catch (err) {
     isAgentOnline = false;
-    chrome.storage.local.set({ agentStatus: 'OFFLINE', agentLastCheck: Date.now() });
+    chrome.storage.local.set({ agentStatus: _0x4a12(0x1a), agentLastCheck: Date.now() });
   }
   return false;
 }
@@ -297,8 +337,8 @@ async function forwardToLocalAgent(dossierPayload) {
   let ok = false;
   try {
     const resp = await fetch(LOCAL_AGENT_HTTP, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: _0x4a12(0x1b),
+      headers: { [_0x4a12(0x1c)]: _0x4a12(0x1d) },
       body: JSON.stringify(dossierPayload)
     });
     if (resp.ok) ok = true;
@@ -309,8 +349,8 @@ async function forwardToLocalAgent(dossierPayload) {
 async function forwardPrintToLocalAgent(printPayloadStr) {
   try {
     const res = await fetch(`${LOCAL_AGENT_HTTP}/print`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: _0x4a12(0x1b),
+      headers: { [_0x4a12(0x1c)]: _0x4a12(0x1d) },
       body: printPayloadStr
     });
     if (res.ok) {
@@ -321,54 +361,61 @@ async function forwardPrintToLocalAgent(printPayloadStr) {
   return null;
 }
 
-// ========================================================
-// 3. RUNTIME MESSAGE ROUTING
-// ========================================================
+
+
+
+
+
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.type === 'DOSSIER_DETECTED') {
+  if (message.type === _0x4a12(0x1e)) {
     lastKnownDossier = message.payload;
-    // 1. Broadcast directly to EMQX Cloud (Guarantees phone sync even without agent!)
+    
+
     broadcastDossierToCloud(message.payload);
 
-    // 2. Forward to Localhost Agent for hardware printing
+    
+
     forwardToLocalAgent(message.payload).then(ok => {
-      sendResponse({ status: 'DISPATCHED', directCloud: isCloudConnected, agent: ok });
+      sendResponse({ status: _0x4a12(0x1f), directCloud: isCloudConnected, agent: ok });
     });
     return true;
   }
 
-  if (message.type === 'CLEAR_SESSION') {
+  if (message.type === _0x4a12(0x20)) {
     lastKnownDossier = null;
-    broadcastDossierToCloud({ status: 'SESSION_CLOSED', dossier_code: '' });
-    sendResponse({ status: 'PURGED' });
+    broadcastDossierToCloud({ status: _0x4a12(0x21), dossier_code: _0x4a12(0x22) });
+    sendResponse({ status: _0x4a12(0x23) });
     return true;
   }
 
-  if (message.type === 'CHECK_AGENT') {
+  if (message.type === _0x4a12(0x24)) {
     checkAgentHealth().then(online => {
       sendResponse({ online, cloud: isCloudConnected, lastDossier: lastKnownDossier });
     });
     return true;
   }
 
-  if (message.type === 'FORCE_SYNC') {
+  if (message.type === _0x4a12(0x25)) {
     if (lastKnownDossier) {
       broadcastDossierToCloud(lastKnownDossier);
       forwardToLocalAgent(lastKnownDossier);
       sendResponse({ success: true, dossier: lastKnownDossier });
     } else {
-      sendResponse({ success: false, error: 'NO_DOSSIER' });
+      sendResponse({ success: false, error: _0x4a12(0x26) });
     }
     return true;
   }
 });
 
-// Periodic Health Ping & Auto Connect Cloud
+
+
 setInterval(checkAgentHealth, 10000);
 checkAgentHealth();
 connectEmqxCloud();
 
-// Periodic Working Hours Enforcement (Disconnects when outside office hours)
+
+
 setInterval(() => {
   const working = isWorkingHours();
   if (working && (!wsCloud || wsCloud.readyState !== WebSocket.OPEN)) {
@@ -377,11 +424,12 @@ setInterval(() => {
     try { wsCloud.close(); } catch (e) {}
     wsCloud = null;
     isCloudConnected = false;
-    console.log('[Background SW] Ngoài giờ hành chính - Tự động ngắt Cloud MQTT để tiết kiệm session.');
+    console.log(_0x4a12(0x27));
   }
 }, 10000);
 
-// MQTT Keep-Alive Heartbeat (PINGREQ: 0xC0, 0x00) every 20s (Only during working hours)
+
+
 setInterval(() => {
   if (!isWorkingHours()) {
     if (wsCloud) {

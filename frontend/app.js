@@ -146,6 +146,35 @@
     }
   }
 
+  // --- Glassmorphism Modal Alert Helper ---
+  let glassModalCallback = null;
+
+  window.showGlassModal = function (message, title = 'Thông Báo Hệ Thống', onOk = null) {
+    const modal = document.getElementById('modal-glass-alert');
+    const titleEl = document.getElementById('glassAlertTitle');
+    const msgEl = document.getElementById('glassAlertMessage');
+    if (titleEl) titleEl.innerText = title;
+    if (msgEl) msgEl.innerText = message;
+    glassModalCallback = onOk;
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  };
+
+  window.handleGlassAlertOk = function () {
+    const modal = document.getElementById('modal-glass-alert');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    if (typeof glassModalCallback === 'function') {
+      const cb = glassModalCallback;
+      glassModalCallback = null;
+      cb();
+    }
+  };
+
   // ========================================================
   // IN-APP CAMERA QR SCANNER & 60S INACTIVITY AUTO-RETURN
   // ========================================================
@@ -183,8 +212,9 @@
         // Fallback to front camera or prompt user
         state.html5QrScanner.start({ facingMode: "user" }, config, onQrCodeDetected, onQrScanError)
           .catch(e => {
-            alert('Không thể mở camera. Vui lòng cấp quyền camera cho trình duyệt.');
-            window.goToHome();
+            showGlassModal('Không thể mở camera. Vui lòng cấp quyền camera cho trình duyệt.', 'Lỗi Camera', () => {
+              window.goToHome();
+            });
           });
       });
     } catch (ex) {
@@ -533,7 +563,7 @@
     if (state.isPrinting || !state.currentDossier) return;
 
     if (!state.mqttClient || !state.mqttClient.isConnected()) {
-      alert('Đang kết nối lại Cloud. Vui lòng thử lại sau vài giây.');
+      showGlassModal('Đang kết nối lại Cloud. Vui lòng thử lại sau vài giây.');
       return;
     }
 
@@ -592,7 +622,7 @@
         state.isPrinting = false;
         el.btnPrintTicket.disabled = false;
         el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
-        alert('Máy in Kiosk chưa phản hồi. Vui lòng kiểm tra lại trạng thái máy in tại quầy.');
+        showGlassModal('Máy in Kiosk chưa phản hồi. Vui lòng kiểm tra lại trạng thái máy in tại quầy.');
       }
     }, 10000);
   };
@@ -606,8 +636,8 @@
       stopSessionCountdown();
       closeMqtt();
       triggerHaptic([60, 80, 100]);
-      el.succReqId.innerText = response.req_id;
-      el.succLatency.innerText = `${response.latency_ms || (Date.now() - state.printStartTime)}ms`;
+      if (el.succReqId) el.succReqId.innerText = response.req_id || '';
+      if (el.succLatency) el.succLatency.innerText = `${response.latency_ms || (Date.now() - state.printStartTime)}ms`;
       showView('success');
 
       // Auto return home in 5s
@@ -621,40 +651,20 @@
           window.goToHome();
         }
       }, 1000);
-    } else if (response.status === 'ALREADY_PRINTED') {
+    } else {
       triggerHaptic([100, 100, 100]);
-      alert('Hồ sơ này đã được in phiếu tiếp nhận trước đó. Mỗi phiên chỉ được in 1 lần duy nhất!');
       el.btnPrintTicket.disabled = true;
       el.btnPrintTicket.classList.add('opacity-60', 'cursor-not-allowed');
-      el.btnPrintLabel.innerText = 'ĐÃ IN PHIẾU (HOÀN TẤT)';
-    } else if (response.status === 'REJECTED_KIOSK_IDLE') {
-      triggerHaptic([80, 50, 80]);
-      alert('Không thể in từ xa: Trạm Kiosk hiện không mở hồ sơ nào trên màn hình.');
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
-    } else if (response.status === 'REJECTED_TOKEN_MISMATCH') {
-      triggerHaptic([80, 50, 80]);
-      alert('Không thể in: Mã phiên (Session ID) không khớp với hồ sơ đang mở tại quầy Kiosk.');
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
-    } else if (response.status === 'REJECTED_TIMEOUT') {
-      triggerHaptic([80, 50, 80]);
-      alert('Phiên in đã hết hạn (> 60s). Vui lòng thao tác lại trên màn hình Kiosk.');
-      el.btnPrintTicket.disabled = true;
-      el.btnPrintLabel.innerText = 'PHIÊN HẾT HẠN';
-    } else if (response.status === 'REJECTED_SCREEN_MISMATCH') {
-      triggerHaptic([80, 50, 80]);
-      alert('Không thể in từ xa: Mã hồ sơ không khớp với hồ sơ đang mở trên màn hình trạm Kiosk.');
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
-    } else if (response.status === 'DUPLICATE_REJECTED') {
-      alert('Yêu cầu in này đang được xử lý hoặc đã được ghi nhận trước đó.');
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'IN PHIẾU TIẾP NHẬN';
-    } else {
-      alert(`In thất bại: ${response.message || response.error_msg || 'Lỗi phần cứng máy in tại trạm'}`);
-      el.btnPrintTicket.disabled = false;
-      el.btnPrintLabel.innerText = 'THỬ LẠI LỆNH IN';
+      el.btnPrintLabel.innerText = 'PHIÊN ĐÃ KẾT THÚC';
+
+      // 1 thông báo popup đơn giản và sau khi người dùng chọn Ok hệ thống trả về giao diện Home page AutoTicket
+      showGlassModal(
+        'Phiên in hồ sơ này đã hoàn tất hoặc không còn hiệu lực. Vui lòng thao tác chọn hồ sơ mới tại quầy Kiosk.',
+        'Thông Báo Hệ Thống',
+        () => {
+          window.goToHome();
+        }
+      );
     }
   }
 
@@ -741,7 +751,7 @@
     const name = (nameInput ? nameInput.value : '').trim() || 'TRẦN CHÍ LINH';
 
     if (!code) {
-      alert('Vui lòng nhập mã số hồ sơ!');
+      showGlassModal('Vui lòng nhập mã số hồ sơ!');
       return;
     }
 
@@ -768,12 +778,10 @@
       const btn = document.getElementById(`atab-btn-${t}`);
       const section = document.getElementById(`asubtab-${t}`);
       if (t === tab) {
-        btn.classList.add('border-red-500', 'text-red-400');
-        btn.classList.remove('border-transparent', 'text-slate-400');
+        btn.className = 'py-2.5 px-3 border-b-2 border-red-600 text-red-700 font-black';
         section.classList.remove('hidden');
       } else {
-        btn.classList.remove('border-red-500', 'text-red-400');
-        btn.classList.add('border-transparent', 'text-slate-400');
+        btn.className = 'py-2.5 px-3 border-b-2 border-transparent text-slate-700 hover:text-slate-950 font-bold';
         section.classList.add('hidden');
       }
     });
@@ -809,8 +817,8 @@
 
     if (state.adminKiosks.length === 0) {
       el.adminGridContainer.innerHTML = `
-        <div class="col-span-full py-8 text-center bg-slate-800/40 border border-dashed border-slate-700 rounded-xl p-4">
-          <p class="text-slate-400 text-xs mb-2">Chưa có trạm Kiosk nào trong hệ thống.</p>
+        <div class="col-span-full py-8 text-center bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-4">
+          <p class="text-slate-700 font-bold text-xs mb-2">Chưa có trạm Kiosk nào trong hệ thống.</p>
           <button onclick="openAddKioskModal()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold shadow">
             + Thêm Trạm Kiosk Đầu Tiên
           </button>
@@ -823,20 +831,20 @@
       const isOnline = k.status === 'ONLINE';
       const card = document.createElement('div');
       card.id = `kcard-${k.kiosk_id}`;
-      card.className = 'p-4 rounded-xl border border-slate-700 bg-slate-800/90 text-xs space-y-2';
+      card.className = 'p-4 rounded-xl border border-slate-300 bg-white shadow-md text-xs space-y-2';
       card.innerHTML = `
         <div class="flex items-center justify-between">
-          <span class="font-mono font-bold text-white px-2 py-0.5 rounded bg-slate-900 border border-slate-700">${k.kiosk_id}</span>
-          <span class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full ${isOnline ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800' : 'bg-red-950/80 text-red-400 border border-red-800'}">
-            <span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}"></span>
+          <span class="font-mono font-bold text-red-700 px-2.5 py-1 rounded bg-red-50 border border-red-200 text-xs">${k.kiosk_id}</span>
+          <span class="flex items-center space-x-1.5 px-2.5 py-1 rounded-full ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-300' : 'bg-red-50 text-red-700 border border-red-300'} font-bold">
+            <span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}"></span>
             <span>${isOnline ? 'ONLINE' : 'OFFLINE'}</span>
           </span>
         </div>
-        <p class="font-bold text-slate-200 text-sm">${k.name}</p>
-        <p class="text-slate-400 text-[11px] truncate">${k.agency}</p>
-        <div class="pt-2 border-t border-slate-700/60 flex justify-between items-center text-[11px]">
-          <span class="text-slate-400">Máy in: <b class="text-slate-300 font-mono">${k.printer_name || 'POS-80'}</b></span>
-          <button onclick="adminQuickQr('${k.kiosk_id}')" class="text-red-400 hover:text-red-300 font-bold">Xuất Tem A6 &rarr;</button>
+        <p class="font-black text-slate-900 text-sm">${k.name}</p>
+        <p class="text-slate-700 font-medium text-[11px] truncate">${k.agency}</p>
+        <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-[11px]">
+          <span class="text-slate-600 font-medium">Máy in: <b class="text-slate-900 font-mono font-bold">${k.printer_name || 'PrinterPOS-802BC2'}</b></span>
+          <button onclick="adminQuickQr('${k.kiosk_id}')" class="text-red-600 hover:text-red-800 font-black">Xuất Tem A6 &rarr;</button>
         </div>
       `;
       el.adminGridContainer.appendChild(card);
@@ -895,14 +903,15 @@
     el.adminCrudTableBody.innerHTML = '';
     state.adminKiosks.forEach(k => {
       const tr = document.createElement('tr');
+      tr.className = 'hover:bg-slate-50 transition border-b border-slate-200';
       tr.innerHTML = `
-        <td class="p-3 font-mono font-bold text-red-400">${k.kiosk_id}</td>
-        <td class="p-3 font-medium text-slate-200">${k.name}</td>
-        <td class="p-3 text-slate-400 truncate max-w-xs">${k.agency}</td>
-        <td class="p-3 font-mono text-[11px] text-slate-400 max-w-[120px] truncate" title="${k.secret_key}">${k.secret_key}</td>
+        <td class="p-3 font-mono font-black text-red-700">${k.kiosk_id}</td>
+        <td class="p-3 font-bold text-slate-900">${k.name}</td>
+        <td class="p-3 font-medium text-slate-700 truncate max-w-xs">${k.agency}</td>
+        <td class="p-3 font-mono text-[11px] font-semibold text-slate-600 max-w-[120px] truncate" title="${k.secret_key}">${k.secret_key}</td>
         <td class="p-3 text-center space-x-2">
-          <button onclick="editKioskCrud('${k.kiosk_id}')" class="text-blue-400 hover:text-blue-300">Sửa</button>
-          <button onclick="deleteKioskCrud('${k.kiosk_id}')" class="text-red-400 hover:text-red-300">Xóa</button>
+          <button onclick="editKioskCrud('${k.kiosk_id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 font-bold transition">Sửa</button>
+          <button onclick="deleteKioskCrud('${k.kiosk_id}')" class="px-2.5 py-1 bg-red-50 text-red-700 hover:bg-red-100 rounded border border-red-200 font-bold transition">Xóa</button>
         </td>
       `;
       el.adminCrudTableBody.appendChild(tr);
@@ -948,7 +957,7 @@
     const secret_key = el.crudKioskSecret.value.trim();
 
     if (!kiosk_id || !name || !agency) {
-      alert('Vui lòng nhập đầy đủ Mã Trạm, Tên Trạm và Cơ Quan.');
+      showGlassModal('Vui lòng nhập đầy đủ Mã Trạm, Tên Trạm và Cơ Quan.');
       return;
     }
 
@@ -964,10 +973,10 @@
         closeKioskCrudModal();
         await adminFetchKiosks();
       } else {
-        alert(json.message || 'Lỗi khi lưu trạm');
+        showGlassModal(json.message || 'Lỗi khi lưu trạm');
       }
     } catch (e) {
-      alert('Lỗi kết nối máy chủ API tại ' + getApiBase());
+      showGlassModal('Lỗi kết nối máy chủ API tại ' + getApiBase());
     }
   };
 
@@ -981,7 +990,7 @@
         await adminFetchKiosks();
       }
     } catch (e) {
-      alert('Lỗi khi xóa trạm');
+      showGlassModal('Lỗi khi xóa trạm');
     }
   };
 
@@ -997,7 +1006,7 @@
     if (user) localStorage.setItem('AUTOTICKET_EMQX_USER', user);
     if (pass) localStorage.setItem('AUTOTICKET_EMQX_PASS', pass);
 
-    alert('Đã lưu cấu hình kết nối!');
+    showGlassModal('Đã lưu cấu hình kết nối!');
     connectAdminMqtt();
     adminFetchKiosks();
   };
