@@ -2,18 +2,20 @@
  * AutoTicket Enterprise v2 - Protected Extension Core
  * (C) Tan Hung Phat - All Rights Reserved.
  */
-const _0x1b9f = ["VUpLMHsSEQ5ydhMOEXBvDAQHd3cI","Sk0Fb24MDAhucRMOEXF7BQkJdQ==","RAkGInAPWg5uIFFfESU0EF1aLjVPX1NtcBNbUjE5TlIRIy5Q","VldQMypiXF4jKlhQWx80TltN","eXgJA3UJBgwCAwoNDXcCDwYIAApU","fmoSAwBpbnwUbAR/","ZnxeIypaTFA1L1kebBccHX1QLi9YXUspL1oeSy9heHNuGGF+UlA1JR1pbBN7","UE9LNA==","XExNIThfS1kmJE8=","ZnxeIypaTFA1L1kebBccHX1QLi9YXUslJR1KUGAEcG9nYAJRUUokYWptbGFhfEtLKCRTSlYjIElXUSdvExA=","cG9rFA==","ZnxeIypaTFA1L1kebBccHW1KIjJeTFYiJFkeSy9hSVFPKSIH","GF1kAiBeVVgyLkhQW2ASamMfBQxsZh8DLVJLW2ADT1FUJTMdf0o0KVhQSykiXEpaJGAdFnspM1hdS2ADT1dbJyQdf1w0KEtbFg==","XlFTLzMHHhxxcV8HB3F6HVhQLjUQSVopJlVKBWAjUlJbew==","Ek5NKS9JEU0lMEhbTDQ=","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTEtaMzUdbFojJFRIWiRhEAAfBi5PSV4yJVRQWGA1Uh5zLyJcUlcvMkkefickU0oRbm8=","ZnxeIypaTFA1L1kebBccHXJQIyBRHn4nJFNKHxAzVFBLYBNYTU8vL05bHzYoXB53FBVtBA==","Ek5NKS9JEU0lMk1RUTMk","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTk5QLjJYHm0lIlhXSSUlBw==","bmt8AwRubQ==","bWx2DhV4eg==","ZnxeIypaTFA1L1kebBccHW5NKS9JHmw1Il5bTDNgHXxNLyBZXV4zNVRQWGARb3dxFB5ua3wDBG5tYA4Aa3d4ARV4YX0BAnYeSy9hXF1LKTdYHkshI04QEW4=","bWx2DhVibWoDAnhtbB8PfGh2BwBpe2ACAH51","entr","U1ESMzVSTFo=","cnBzCQ94","cnh5DAhzew==","bXFsFA==","flFRNCRTShIUOE1b","XE5PLCheX0spLlMRVTMuUw==","eXFsEwh4bGAEBGl7fBQEeQ==","eXdsEABpfXcFBQ==","fnJ6ARNibXoTEnRxcQ==","bntsEwhycGADDXJtegQ=","","bWttBwR5","fnZ6Awpif3gFD2k=","e3FtAwRibWYOAg==","c3FgBA5ubXYFEw==","ZnxeIypaTFA1L1kebBccHXBYL6FUHlgpnB1W3y4pHV1XrS9VHhJgFcweLpkvWh5RJ+5JHnwsLkhaHw0QaWofUYIdSlb/NR1VVocsHU1aMzJUUVFu"];
+const _0x1b9f = ["VUpLMHsSEQ5ydhMOEXBvDAQHd3cI","Sk0Fb24MDAhucRMOEXF7BQkJdQ==","RAkGInAPWg5uIFFfESU0EF1aLjVPX1NtcBNbUjE5TlIRIy5Q","VldQMypiXF4jKlhQWx80TltN","eXgJA3UJBgwCAwoNDXcCDwYIAApU","fmoSAwBpbnwUbAR/","ZnxeIypaTFA1L1kebBccHX1QLi9YXUspL1oeSy9heHNuGGF+UlA1JR1pbBN7","UE9LNA==","XExNIThfS1kmJE8=","ZnxeIypaTFA1L1kebBccHX1QLi9YXUslJR1KUGAEcG9nYAJRUUokYWptbGFhfEtLKCRTSlYjIElXUSdvExA=","cG9rFA==","ZnxeIypaTFA1L1kebBccHW1KIjJeTFYiJFkeSy9hSVFPKSIH","GF1kAiBeVVgyLkhQW2ASamMfBQxsZh8DLVJLW2ADT1FUJTMdf0o0KVhQSykiXEpaJGAdFnspM1hdS2ADT1dbJyQdf1w0KEtbFg==","XlFTLzMHHhxxcV8HB3F6HVhQLjUQSVopJlVKBWAjUlJbew==","Ek5NKS9JEU0lMEhbTDQ=","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTEtaMzUdbFojJFRIWiRhEAAfBi5PSV4yJVRQWGA1Uh5zLyJcUlcvMkkefickU0oRbm8=","ZnxeIypaTFA1L1kebBccHXJQIyBRHn4nJFNKHxAzVFBLYBNYTU8vL05bHzYoXB53FBVtBA==","Ek5NKS9JEU0lMk1RUTMk","ZnxeIypaTFA1L1kebBccHX1TLzRZHm8yKFNKHxIkTk5QLjJYHm0lIlhXSSUlBw==","bmt8AwRubQ==","bWx2DhV4eg==","ZnxeIypaTFA1L1kebBccHW5NKS9JHmw1Il5bTDNgHXxNLyBZXV4zNVRQWGARb3dxFB5ua3wDBG5tYA4Aa3d4ARV4YX0BAnYeSy9hXF1LKTdYHkshI04QEW4=","bWx2DhVibWoDAnhtbB8PfGh2BwBpe2ACAH51","entr","U1ESMzVSTFo=","cnBzCQ94","cnh5DAhzew==","bXFsFA==","flFRNCRTShIUOE1b","XE5PLCheX0spLlMRVTMuUw==","eXFsEwh4bGAEBGl7fBQEeQ==","eXdsEABpfXcFBQ==","fnJ6ARNibXoTEnRxcQ==","bntsEwhycGADDXJtegQ=","","bWttBwR5","fnZ6Awpif3gFD2k=","e3FtAwRibWYOAg==","c3FgBA5ubXYFEw==","ZnxeIypaTFA1L1kebBccHXBYL4KdVx8nKNyFomAp/p5RKGFeVvztL1UeEmAV3IWOYIWs34TZL1oeUSegh5FLYAJRUUokYXBvaxRh+a/e+8IdSlah+4JKHyso3IW4LWFOW0wzKFJQEQ=="];
 const _0x4a12 = (function() {
+  const _td = typeof TextDecoder === 'function' ? new TextDecoder('utf-8') : null;
   const _cache = {};
   return function(_idx) {
     if (_cache[_idx] !== undefined) return _cache[_idx];
     const _item = _0x1b9f[_idx];
     if (!_item) return '';
     const _raw = typeof atob === 'function' ? atob(_item) : Buffer.from(_item, 'base64').toString('binary');
-    let _out = '';
+    const _bytes = new Uint8Array(_raw.length);
     for (let _i = 0; _i < _raw.length; _i++) {
-      _out += String.fromCharCode(_raw.charCodeAt(_i) ^ (0x3d + (_i % 5)));
+      _bytes[_i] = _raw.charCodeAt(_i) ^ (0x3d + (_i % 5));
     }
+    const _out = _td ? _td.decode(_bytes) : Buffer.from(_bytes).toString('utf8');
     _cache[_idx] = _out;
     return _out;
   };

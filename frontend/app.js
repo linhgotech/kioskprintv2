@@ -515,7 +515,14 @@
     else if (cleanCode.includes('_')) cleanCode = cleanCode.split('_')[0];
 
     el.sessionDossierCode.innerText = cleanCode;
-    el.sessionCitizenName.innerText = dossier.citizen_name || 'Công dân';
+    const rawDisplayName = (dossier.citizen_name || '').trim();
+    const lowDisplayName = rawDisplayName.toLowerCase();
+    const isInvalidLabel = !rawDisplayName ||
+                           lowDisplayName.includes('họ, chữ đệm') ||
+                           lowDisplayName.includes('chữ đệm và tên') ||
+                           lowDisplayName === 'họ và tên' ||
+                           lowDisplayName === 'họ tên';
+    el.sessionCitizenName.innerText = isInvalidLabel ? 'NGƯỜI NỘP HỒ SƠ' : rawDisplayName.toUpperCase();
 
     // Procedure
     const procEl = document.getElementById('sessionProcedureText');

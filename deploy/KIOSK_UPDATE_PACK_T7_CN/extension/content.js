@@ -2,18 +2,20 @@
  * AutoTicket Enterprise v2 - Protected Extension Core
  * (C) Tan Hung Phat - All Rights Reserved.
  */
-const _0x5d21 = ["SE1aYDJJTFYjNQ==","GF1kATRJUWspIlZbS2AEU0paMjFPV0wlYUsMYmAIU01LIS9JHmwlLVhdSykuUx4ZYAVYW09gEl5MXjAkTx5+IzVUSFo=","X19cKyZPUUouJQceHHB0BAgJeXodXVAsLk8EH2MnW1gEYCdSUEttNlhXWCg1Bx5dLy1ZBR8wIFlaVi4mBx4LMDkdBk84eh1cUDIlWEwSMiBZV0ozex0KTzh6","VUpLMHsSEQ5ydhMOEXBvDAQHd3cI","","VVESMy4TVkstLQ==","fGtrDxV0fXQFFWJ/fBQIa3tgAw55ew==","fGtrDxV0fXQFFWJ/fBQIa3tgEBNyfQ==","fGtrDxV0fXQFFWJ/fBQIa3tgDgBwew==","fGtrDxV0fXQFFWJ/fBQIa3tgFA52e3E=","fGtrDxV0fXQFFWJ/fBQIa3tgFAhwew==","DQ==","fptPYFDoVx80KYYeXEMvHV2PmyIdXcsuJh1a3S4=","c3mQnAgdcOcQYXXsHxPh","Tkpg","fH1rCRd4","fGtrDxV0fXQFFWJtegwEfmp6BB5+cXsF","fGtrDxV0fXQFFWJtegwEfmp6BB5tbHAD","fGtrDxV0fXQFFWJtegwEfmp6BB5pd3IF","E0tMJTMQV1EmLhEeESEiXlFKLjUQUF4tJBEeZCMtXE1ManwfS0wlMx9jE2AaXlJeMzIXAx0hIl5RSi41H2MTYCARHkwwIFMSHyI0SUpQLm0dWlY2","AFo=","CA==","gQ==","HQ==","aXeBDgYdaHaGFQ==","f+YfA5VzeR8BDw==","efR8CGFr2g==","aXbZYBXZfQ==","VFBPNTURHkwlLVhdS2xhSVtHNCBPW14=","XExWIWxRX10lLQ==","VfM=","SdRR","U1mPnSgdVdVgKlVfVg==","U1mPnSgdUOYw","aWyZDmF+dvJgDXRwdw==","WUhcbQ==","SUdPJXxLV1o3","Xl9PbSVSVw==","SV9SbTVPSw==","SVZKLy9aE0syNA==","VFoC","VVESMy4TVkstLQJdTDI1AA==","aXbrDgYdanYOYXN5kJwIHXX1YAp1f3Y=","aeIfCwl8dx8UCXxnH1CVdB5rCJVzeR8UCHMefO9haWzl","aXbrDgYdanYOYXN5kJwIHX2ZDmF+mm9gUel3HwNDcx5875t+","aXbrDgYdanYOYS3+Hw4GdfQfCwn8fQ==","fp4fERR8cB8UCc19HwgI+3A=","fppvYFHpdx8UCYcefEIPHX2QmgI=","VFBPNTVmTlMhIlhWUCwlWEwVfWN18x82oR1K1S5jYBIfKS9NS0sbL1xTWmp8H1ZQFCRTHGJsYVRQTzU1ZldbanwfVlAUJFMcYg==","dfMTYCJV0R9RhlAeSaBhSdRR","bu8fUYpTVh8kIFNWHyOgHVBXoi8=","bEucLmFRwx8okh1NnmAF9l1XYDfYHly0L1o=","doFLYDBInR80rVAeVCn+UA==","c1aSMGFQ3R8okh1NnmAimlAfNK1Q","VFBPNTVmTlMhIlhWUCwlWEwVfWNzVpIwYVDdHyiSHU2eYhwRHlYuMUhKZDAtXF1aKC5RWloyawAcUqNhVe0fM+AfYw==","Yg==","fspRJ2FcUB8UMRMefOcvHWpX4Q==","eXFsEwh4bGAEBGl7fBQEeQ==","eXFsEwh4bGAMCG5qYBMCb3t6Dg==","cXdsFB5ufW0FBHM=","a0tWYC3PUFhgIlXzUWAp7h5M4WFJTNUuYVDeUWAp0VBXYApUUUwr","bmt8AwRubQ==","bntzBQJpe3sfDm17cQkPeg==","bEucLmFRwx8okh1NnmAFa30=","eg4Obg==","GF1kATRJUWspIlZbS2ASWFJaIzVYWmJgAslQWGAl31AfUaIdXVeNLx1W7GAynAQ=","XlFTLzMHHhxxcV8HB3F6HVhQLjUQSVopJlVKBWAjUlJbe2FbUVE0bE5XRSV7HQ8MMDkG","eXFsEwh4bGATBHF7fBQEeWFvEgRrd3oX","bWx6Fgh4aQ==","XE5PLCheX0spLlMRVTMuUw==","bXFsFA==","flFRNCRTShIUOE1b","EBM=","Hl9KNC5JV1wrJEkTWSwuXEpWLiYQVkok","ZlpeNCAQX0o0LklXXCskSRNcLyVYYw==","SUwTYBpPUVMlfB9MUDdjYBIfLCgRHhEjIE9aE2AaXlJeMzIXAx0pNVhTHR1tHWVcLCBOTRV9Y09RSGIcER5kIy1cTUxqfB9MWiMuT1odHQ==","XBIfIjRJSlAubR1lUC4iUVdcKxwRHmQkIElfEiklYA==","VUxaJg==","UlBcLCheVQ==","WV9LIWxUWg==","fGtrDxV0fXQFFWJzfhAedHpg","fGtrDxV0fXQFFWJyfhMVYn1zCQJ2e3sfCHk=","XlJWIyo=","TVFWLjVYTFsvNlM=","SVFKIylYUFs=","fGtrDxV0fXQFFWJ/cwwefnF7BRI=","XBIfIjRJSlAubR1lUC4iUVdcKxwRHmQyLlFbAmIjSEpLLy8fYw==","TVFWLjVYTA==","Zn9KNC5pV1wrJEkefCwoXlViYBJYUlojNVhaBQ==","SVFKIylOSl4yNQ==","Zn9KNC5pV1wrJEljHykvWVtHDChOSnsvMk5XWjIyHVtNMi5PBA==","WVdJbGFNEh8zMVxQE2A1WRIfMzVPUVEnbR1cE2Ag","SUwTYBpPUVMlfB9MUDdjYBIfLCgRHhEjIE9aE2AaXlJeMzIXAx0pNVhTHR0=","E19LbTBIV1wrbF9KUQ==","f5tSYDfdUR9Rgh1XUWAxVVeANWFeVlBgKe4eTOFhU95G","X0tLNC5T","XEoSMTRUXVRtI0lQ","AJYwYAJ18nFgCHMebwgIg2sfDoFk","Nx4fYGEdHh9gYR0eH2BhWVdMMC1cRwVgKFNSVi4kEFhTJTkGNB9gYR0eH2BhHR4fYGEdX1MpJlMTVjQkUE0FYCJYUEslMwY0H2BhHR4fYGEdHh9gYR1ZXjB7HQpPOHo3Hh9gYR0eH2BhHR4fYGFQX00nKFMTUyUnSQQfcXFNRgRKYR0eH2BhHR4fYGEdHh8wIFlaVi4mBx4MMDkdDw8wOQY0H2BhHR4fYGEdHh9gYR1cXiMqWkxQNS9ZBB8sKFNbXjJsWkxeJChYUEtocA4LWyUmER4ccHQECAl5YQ0bE2BiDA5deXkMHg5wcRgXBEphHR4fYGEdHh9gYR0eHyMuUVFNemEeWFkmJ1tYBEphHR4fYGEdHh9gYR0eHyYuU0oSMyhHWwVgcAxOR3tLHR4fYGEdHh9gYR0eH2AnUlBLbTZYV1goNQceB3BxBjQfYGEdHh9gYR0eH2BhHVxQMiVYTBIyIFlXSjN7HQhPOHo3Hh9gYR0eH2BhHR4fYGFfUU0kJE8EH3ExRR5MLy1UWh9jcglaDHl4BjQfYGEdHh9gYR0eH2BhHV1KMjJSTAVgMVJXUTQkTwU1YGEdHh9gYR0eH2BhHR5dLzkQTVchJVJJBWBxHQxPOGEJTkdgM1pcXmhxEQ4TcG0NEA1pejceH2BhHR4fYGEdHh9gYUtbTTQoXl9TbSBRV1guex1TViQlUVsESmEdHh9gYR0eH2BhHR4fNDNcUEwpNVRRUXphSUxeLjJbUU0tYQ0QDjN6Nx4fYGEdHh9gYR0eHw==","XBIfGy5TXVMpIlZj","W0tRIzVUUVE=","eXtrAQhx","bmp+DgV/Zw==","VFo=","dHo=","dFo=","VVFMLwhZ","VQ8TYCkPEh8ochEeV3RtHRBLKTVRWxNgb1lRTDMoWEwSIy5ZWxNgGl5SXjMyFwMdIy5ZWx0dbR1lViRrABxcLyVYHGJsYU5KTS8vWhIfIg==","VFBPNTURHkwlLVhdS2xhSVtHNCBPW15sYWZaXjQgEF1QJCRg","WV9LIWxeUVsl","VFBPNTURHkwlLVhdS2xhSVtHNCBPW15sYWZMUCwkABxLJTlJXFA4Y2ASH24nUkxSbSJSUEsyLlESHyQoS2VcLCBOTRV9Y0tfUzUkH2MTYDJNX1EbIlFfTDNrABxJIS1IWx0d","S19TNSQ=","VfMfNqEdStUu","VfMfNKtT","VfMTYCJV0R9RhlA=","XlbQYFD6Uw==","XlbYYCnk","XlZe","UIc=","S90=","XlbsLiY=","LPVRKGFZX1Eo","Xl1cJA==","LFpcLg==","XlNRJA==","LFf4LmFJVlDhKA==","Ti9L","UVfVLmFV+Q==","UFFdKS1Y","Xp8fMTRcUB80KcxdHygo+lA=","LJ9RYDf2Hksp/k0eUSjsUw==","U59WYDVUgU9gL1WTUQ==","Nw==","U1nfOQ==","VQ8TYCkPEh9uMVxZWm01VEpTJW0dZVwsIE5NFX1jSVdLLCQfYw==","Xj1RYCKN5Vw=","SZ9SYDVPxA==","Xo4fNDPH","Ve0fM+A=","LD1RJ2FWww==","fGtrDxV0fXQFFWJsegENYn1wBAQ=","Zn9KNC5pV1wrJEkebCMzXE5aMhwdeF4sLV9fXCthSVEfKCBPSFozNVhaHyMoSVdFJS8dWlAzMlRbTWAiUlpaeg==","Ek5QMjVcUhAwblVRUiVuVVESMy4TVkstLQ==","VFBcLDRZWw==","Zn9KNC5pV1wrJEljHwE0SVESKCBPSFozNVhaHyQuTk1WJTNOHlkyLlAeTy8zSV9TYC1UTUt6","Zn9KNC5pV1wrJEkebCMzXE5aMhwde0c0M1xdSykuUx5aMjNSTAU=","Zn9KNC5pV1wrJEkebCMzXE5aMhwdelYzMVxKXCgkWR5vIThRUV4kew==","cXdsFB5wcXsF","eXdsEABpfXcFBQ==","Zn9KNC5pV1wrJEljHwU5WF1KNChTWR8yJElLTS5hSVEfDChOSh8TIk9bWi5hFXbTLikdDxZubxM=","b3trFRNzd3EH","fGtrDxV0fXQFFWJtegwEfmp6BB5zf3IF","X0tLNC5TEh8hbR0QXTQvER5kMi5RWwJiI0hKSy8vH2MTYChTTko0GklHTyV8H1xKNDVSUB0d","TEteOWFRn1Y=","TEteOWFRX1Y=","SUzgYC2cVw==","SUxQYC1cVw==","Zn9KNC5pV1wrJEljHwMtVF1UKS9aHh0RNFxHHyzgVBwfIjRJSlAuYVJQHzAgWlsF","Zn9KNC5pV1wrJEljHxUyVFBYYDZUUFsvNhNWVjM1UkxGbiNcXVRoaA==","Zn9KNC5pV1wrJEljHw4gS1dYITVUUFhgJVRMWiM1UUcfNC4dTlAyNVxSHyguEE1QbilJU1M=","VUpLMDIHERAkKF5WSTUiUlBYbiVcUFw1MEhRXCcoXBBYLzcTSFFvMVJMSyEtEk4QKC5QWxAoLhBNUG4pSVNT","bWx2DhVibWoDAnhtbB8PfGh2BwBpe2ACAH51","Zn9KNC5pV1wrJEkebCMzXE5aMhwdbm0JD2lhbBUCfntsE2FeUVEmKE9TWiRgHXpaLCBEV1EnYQ8QDTNhSVZaLmFPW0s1M1NXUSdhSVEfDChOSh8TIk9bWi5vExA=","bWx2DhV4emASBGlrbQ4Ic3k=","fH10","eXFyAy5TSlouNXFRXiQkWQ==","X1tZLzNYS1EsLlxa","TVFPMzVcSlo=","VV9MKCJVX1EnJA=="];
+const _0x5d21 = ["SE1aYDJJTFYjNQ==","GF1kATRJUWspIlZbS2AEU0paMjFPV0wlYUsMYmAIU01LIS9JHmwlLVhdSykuUx4ZYAVYW09gEl5MXjAkTx5+IzVUSFo=","X19cKyZPUUouJQceHHB0BAgJeXodXVAsLk8EH2MnW1gEYCdSUEttNlhXWCg1Bx5dLy1ZBR8wIFlaVi4mBx4LMDkdBk84eh1cUDIlWEwSMiBZV0ozex0KTzh6","VUpLMHsSEQ5ydhMOEXBvDAQHd3cI","","VVESMy4TVkstLQ==","fGtrDxV0fXQFFWJ/fBQIa3tgAw55ew==","fGtrDxV0fXQFFWJ/fBQIa3tgEBNyfQ==","fGtrDxV0fXQFFWJ/fBQIa3tgDgBwew==","fGtrDxV0fXQFFWJ/fBQIa3tgFA52e3E=","fGtrDxV0fXQFFWJ/fBQIa3tgFAhwew==","DQ==","ft+F5TEd+q6h+qhXHzQp3ISEYCL5vVFgIvuO3vvaXh5cg/VTWR8kgp9Q","c3n576CGonZgD9yFpxBhdd+E0mFu+J8=","Tkpg","fH1rCRd4","fGtrDxV0fXQFFWJtegwEfmp6BB5+cXsF","fGtrDxV0fXQFFWJtegwEfmp6BB5tbHAD","fGtrDxV0fXQFFWJtegwEfmp6BB5pd3IF","Vd+EzW0dXVeh+pIe+9GghrlS","Xlbe++4d+q6h+rpT","Vd+EzWFL/Z9gNf6UUQ==","Vd+EzWFJ/ZUu","S0tWYC3+jFEn","Xlbe+8xTHleh+q4eTIbg","U1n58KCGo1ZgL9yFpjA=","U1n58KCGo1ZgKv6UHyspXFc=","Xlbe++YdVt772A==","+a/e+uBUHlspoIa5UQ==","U1n58KCGo1ZgItyEmC5hXt+F5TE=","Xt+F5y8dXd765E0e+9GghqtW","SVb89C9aHkspLw==","U1be+uxNHleh+rA=","U1be+uxNHkuD61M=","U1n84DgRHksogpxQWA==","U1n84DgdTVYuKQ==","U/q8LWFOV1Eo","Wlfe+9pUHkuD7FNW","+a/e+8pTVh8kIFNW","Xvq8LmFe+I+h+qZd","+a9Wofq6UB80KVLfheEo","SVb58GH5r1ah+rpQHzSghpM=","WFNeKS0=","XvieYDBIX1E=","SVbe+/BeHlcpoIa5UQ==","SVfe+v5NHlEooIeTUQ==","+a/e+8pcHlwooIa3","U/ieKWFJVvnwoIajUSdhSUz8+g==","U/ieKWFJ34XhLB1KTYP7","Uf2CYCVSHlyh+5hO","UVHe+uBUHleh+q4eTIbg","Wd+EyyJVHkmh+pgeXIP1U1k=","X9+E2WFe/YsuJh1fUQ==","XvieYDBIX1FgIv6KUSdhXFA=","Xv2LLiYdX1FgNU0=","Xv2LLiYdX1FgNdyFti4p","Xv2LLiYdX1FgNVX9ny4pHU5Xofqs","Xv2LLiYdX1FgMEjfhe0v","Xv2LLiYdX1FgKUhH3vvGUw==","Xv2LLiYdX1FgMVX4j6H6oFBY","Xv2LLiYdX1FgOf6d","Xv2LLiYdX1FgNVXfhMs=","SVbe++YdSt775F4=","SVfe+v5TWR82KNyFuDQ=","VfiPofqmUFhgJdyElC4=","SUxeLiYdXVeh+po=","+a/7wy9aHkc1oIebSw==","+a/7wy9aHlEooIeTTw==","Sf2fKWFWVlCh+55Q","TEve+uJTHlOD/B1W3vvSHU354Q==","SUxeYCLchZY1","U9+E2TEdVt770h1N+eE=","TVbe+uJTHvzhL1U=","+a/84S9VHlgpgpw=","Vd+Ezygd+q6D4E0=","Vd+E12FJTN774g==","Vt+F/zUdT0qh+54=","SVfe+v5NHksoJFI=","TEteOWFR34XhKA==","SVb86iwdSvzgKB1SVqH6uks=","Wlfe+8xTWR8ugo5X","Xlb58CAdTleD4EkeVymghrlR","+a/e+9JTWR8ioIan","XEtLLzVUXVQlNQ==","VldQMyo=","Xt+F5TEd+q6h+qhXHzQp3ISE","SVb89C9aHl2D4FI=","TkpNKS9a","c3h8","HQ==","VVteJCRPHl5sYVVbXiQkTx5MMCBTEh8oJFxaWjJhX0tLNC5TEh8oJFxaWjJhWVdJbGFTX0lgIBEeUSE3HU1PIS8RHlEhNx1cSjQ1UlATYC9cSB8kKEsSH240TltNbShTWFBsYRNfXCMuSFBLbS9cU1psYWZdUyEyThQCYjROW01iHBEeZCMtXE1ManwfX1wjLkhQS2IcER5dNTVJUVFsYVwSHzMxXFA=","zaGu5A==","37KK","36iD","36iB","VVteJCRPEh8uIEsSH240TltNbShTWFBsYRNfXCMuSFBLbS9cU1psYWZdUyEyThQCYjROW01iHBEeZCMtXE1ManwfX1wjLkhQS2Ic","VFBPNTURHkwlLVhdS2xhSVtHNCBPW14=","XExWIWxRX10lLQ==","Vd+EzQ==","Sf2VLg==","WUhcbQ==","SUdPJXxLV1o3","Xl9PbSVSVw==","SV9SbTVPSw==","SVZKLy9aE0syNA==","VFoC","VVESMy4TVkstLQJdTDI1AA==","aXb81A96HmsJDx1weIbu3IWjCWF2/bVgCnV/dg==","ad+E3GF2dn4JYWl2fhlh+a7e+9V0HmsIgqlweGAVdHAfA4eSHmsSgqc=","aXb81A96HmsJDx1weIbu3IWjCWF+34XmDx193vrlbR770KCGqnZgAvm8cWAC+5He+9t+","aXb81A96HmsJDx36r6H6vR5xBwnchbVgCnX9vgM=","fvifYBBof3FgFXXfhPACHXZ2ofq7cA==","ft+F5BEd+q+h+ql3HxQJ3ISFYAL5vHFgAvuR3vvbfg==","VFBPNTVmTlMhIlhWUCwlWEwVfWN134TNYUv9n2A1/pRRYhwRHlYuMUhKZC4gUFsVfWNVUWslLx9jE2AoU05KNBpUWhV9Y1VRayUvH2M=","dd+EzW0dXVeh+pIe+9GghrlSYDf+nh80gpdQ","bt+E0WH5r977ylNWHyQgU1YfI4KcHlEogp9Q","bEve+uJTHlOD/B1W3vvSHU354WF534TLIlUeSaH6mB5cg/VTWQ==","dt+F/zUdT0qh+54eS4PtUB5UKaCHgVI=","c1be+uxNHlKD4h1W3vvSHU354WFe34XnLx1K/Ows","VFBPNTVmTlMhIlhWUCwlWEwVfWNzVt767E0eUoPiHVbe+9IdTfnhY2ASHykvTUtLGzFRX1wlKVJSWyUzFwMdLYKeHleh+q4eTIbgH2M=","Yg==","fv2LLiYdX1FgFU0QHwOgh5lRYBVV+J4=","eXFsEwh4bGAEBGl7fBQEeQ==","eXFsEwh4bGAMCG5qYBMCb3t6Dg==","cXdsFB5ufW0FBHM=","a0tWYC3+jFEnYV5W3vvMUx5XofquHkyG4B1KTYPrUx5Sg+FTHleD7VNWHwsoUk1U","bmt8AwRubQ==","bntzBQJpe3sfDm17cQkPeg==","bEve+uJTHlOD/B1W3vvSHU354WF5aHw=","eg4Obg==","GF1kATRJUWspIlZbS2ASWFJaIzVYWmJgAv6KUSdhWf2dLmH5r/zjYV5W3vvMUx5XofquHkyG4Ac=","XlFTLzMHHhxxcV8HB3F6HVhQLjUQSVopJlVKBWAjUlJbe2FbUVE0bE5XRSV7HQ8MMDkG","eXFsEwh4bGATBHF7fBQEeWFvEgRrd3oX","bWx6Fgh4aQ==","XE5PLCheX0spLlMRVTMuUw==","bXFsFA==","flFRNCRTShIUOE1b","EBM=","Hl9KNC5JV1wrJEkTWSwuXEpWLiYQVkok","ZlpeNCAQX0o0LklXXCskSRNcLyVYYw==","SUwTYBpPUVMlfB9MUDdjYBIfLCgRHhEjIE9aE2AaXlJeMzIXAx0pNVhTHR1tHWVcLCBOTRV9Y09RSGIcER5kIy1cTUxqfB9MWiMuT1odHQ==","XBIfIjRJSlAubR1lUC4iUVdcKxwRHmQkIElfEiklYA==","VUxaJg==","UlBcLCheVQ==","WV9LIWxUWg==","fGtrDxV0fXQFFWJzfhAedHpg","fGtrDxV0fXQFFWJyfhMVYn1zCQJ2e3sfCHk=","XlJWIyo=","TVFWLjVYTFsvNlM=","SVFKIylYUFs=","fGtrDxV0fXQFFWJ/cwwefnF7BRI=","XBIfIjRJSlAubR1lUC4iUVdcKxwRHmQyLlFbAmIjSEpLLy8fYw==","TVFWLjVYTA==","Zn9KNC5pV1wrJEkefCwoXlViYBJYUlojNVhaBQ==","SVFKIylOSl4yNQ==","Zn9KNC5pV1wrJEljHykvWVtHDChOSnsvMk5XWjIyHVtNMi5PBA==","WVdJbGFNEh8zMVxQE2A1WRIfMzVPUVEnbR1cE2Ag","SUwTYBpPUVMlfB9MUDdjYBIfLCgRHhEjIE9aE2AaXlJeMzIXAx0pNVhTHR0=","E19LbTBIV1wrbF9KUQ==","f9+F5SwdSPzgLh36rqH6vh5WLmFNVlah+4JLHyMpUh5XofquHkyG4B1Q/OA4","X0tLNC5T","XEoSMTRUXVRtI0lQ","zaGp6K6FsR8DCdyFsw5hdHAfEAl034X+FB1w/MAY","Nx4fYGEdHh9gYR0eH2BhWVdMMC1cRwVgKFNSVi4kEFhTJTkGNB9gYR0eH2BhHR4fYGEdX1MpJlMTVjQkUE0FYCJYUEslMwY0H2BhHR4fYGEdHh9gYR1ZXjB7HQpPOHo3Hh9gYR0eH2BhHR4fYGFQX00nKFMTUyUnSQQfcXFNRgRKYR0eH2BhHR4fYGEdHh8wIFlaVi4mBx4MMDkdDw8wOQY0H2BhHR4fYGEdHh9gYR1cXiMqWkxQNS9ZBB8sKFNbXjJsWkxeJChYUEtocA4LWyUmER4ccHQECAl5YQ0bE2BiDA5deXkMHg5wcRgXBEphHR4fYGEdHh9gYR0eHyMuUVFNemEeWFkmJ1tYBEphHR4fYGEdHh9gYR0eHyYuU0oSMyhHWwVgcAxOR3tLHR4fYGEdHh9gYR0eH2AnUlBLbTZYV1goNQceB3BxBjQfYGEdHh9gYR0eH2BhHVxQMiVYTBIyIFlXSjN7HQhPOHo3Hh9gYR0eH2BhHR4fYGFfUU0kJE8EH3ExRR5MLy1UWh9jcglaDHl4BjQfYGEdHh9gYR0eH2BhHV1KMjJSTAVgMVJXUTQkTwU1YGEdHh9gYR0eH2BhHR5dLzkQTVchJVJJBWBxHQxPOGEJTkdgM1pcXmhxEQ4TcG0NEA1pejceH2BhHR4fYGEdHh9gYUtbTTQoXl9TbSBRV1guex1TViQlUVsESmEdHh9gYR0eH2BhHR4fNDNcUEwpNVRRUXphSUxeLjJbUU0tYQ0QDjN6Nx4fYGEdHh9gYR0eHw==","XBIfGy5TXVMpIlZj","W0tRIzVUUVE=","eXtrAQhx","bmp+DgV/Zw==","VFo=","dHo=","dFo=","VVFMLwhZ","VQ8TYCkPEh8ochEeV3RtHRBLKTVRWxNgb1lRTDMoWEwSIy5ZWxNgGl5SXjMyFwMdIy5ZWx0dbR1lViRrABxcLyVYHGJsYU5KTS8vWhIfIg==","VFBPNTURHkwlLVhdS2xhSVtHNCBPW15sYWZaXjQgEF1QJCRg","WV9LIWxeUVsl","cX99BQ0=","VFBPNTURHkwlLVhdS2xhSVtHNCBPW15sYWZMUCwkABxLJTlJXFA4Y2A=","bntzBQJp","dHBvFRU=","aXtnFABve34=","S19TNSQ=","VFBPNTURHkwlLVhdS2xhSVtHNCBPW15sYVFfXSUt","Xl1cJA==","+a9bIy8=","XlNRJA==","TvquNA==","UVf86i8dVt77xg==","UFFdKS1Y","XvieYDBIX1FgNVXfhPEiHVZWofq6UA==","+a/54S8dSN77yh1KVqH7gk4fLinchJIu","U/ieKWFJV976/k0eUSigh5NR","E1hQMiwQXVAuNU9RU2xhWVdJGyJRX0wzawAcSSEtSFsdHW0dTU8hL2ZdUyEyThQCYjdcUkolY2ASHzQlZl1TITJOFAJiN1xSSiVjYBIfMBpeUl4zMhcDHTYgUUtaYhw=","UV9dJS0RHksobR1KW2xhTk5eLm0dWlY2bR1O","E1hQMiwQWU0vNE0SH24gU0oSJi5PUxIpNVhTE2BvWFISJi5PUxIpNVhTE2BvT1FIbGFJTBNgNVk=","VFBPNTURHkslOUlfTSUgER5MJS1YXUs=","VFBPNTURHkslOUlfTSUg","Fw==","Bw==","VQ8TYCkPEh9uMVxZWm01VEpTJW0dZVwsIE5NFX1jSVdLLCQfYw==","Sd+F4SwdSk2D+w==","XviPYDVP/YU=","Vd+E02FO+J4=","+a/7wy9aHlSD/A==","fGtrDxV0fXQFFWJsegENYn1wBAQ=","Zn9KNC5pV1wrJEkebCMzXE5aMhwdeF4sLV9fXCthSVEfKCBPSFozNVhaHyMoSVdFJS8dWlAzMlRbTWAiUlpaeg==","Ek5QMjVcUhAwblVRUiVuVVESMy4TVkstLQ==","VFBcLDRZWw==","Zn9KNC5pV1wrJEljHwE0SVESKCBPSFozNVhaHyQuTk1WJTNOHlkyLlAeTy8zSV9TYC1UTUt6","Zn9KNC5pV1wrJEkebCMzXE5aMhwde0c0M1xdSykuUx5aMjNSTAU=","Zn9KNC5pV1wrJEkebCMzXE5aMhwdelYzMVxKXCgkWR5vIThRUV4kew==","cXdsFB5wcXsF","eXdsEABpfXcFBQ==","Zn9KNC5pV1wrJEljHwU5WF1KNChTWR8yJElLTS5hSVEfDChOSh8TIk9bWi5hFXb87C9VHg5pbxMQ","b3trFRNzd3EH","fGtrDxV0fXQFFWJtegwEfmp6BB5zf3IF","X0tLNC5TEh8hbR0QXTQvER5kMi5RWwJiI0hKSy8vH2MTYChTTko0GklHTyV8H1xKNDVSUB0d","TEteOWFRX1Y=","SUze+94dUt764FQ=","SUxQYC1cVw==","Zn9KNC5pV1wrJEljHwMtVF1UKS9aHh0RNFxHHyygh59WYmFfS0s0LlMeUC5hTV9YJXs=","Zn9KNC5pV1wrJEljHxUyVFBYYDZUUFsvNhNWVjM1UkxGbiNcXVRoaA==","Zn9KNC5pV1wrJEljHw4gS1dYITVUUFhgJVRMWiM1UUcfNC4dTlAyNVxSHyguEE1QbilJU1M=","VUpLMDIHERAkKF5WSTUiUlBYbiVcUFw1MEhRXCcoXBBYLzcTSFFvMVJMSyEtEk4QKC5QWxAoLhBNUG4pSVNT","bWx2DhVibWoDAnhtbB8PfGh2BwBpe2ACAH51","Zn9KNC5pV1wrJEkebCMzXE5aMhwdbm0JD2lhbBUCfntsE2FeUVEmKE9TWiRgHXpaLCBEV1EnYQ8QDTNhSVZaLmFPW0s1M1NXUSdhSVEfDChOSh8TIk9bWi5vExA=","bWx2DhV4emASBGlrbQ4Ic3k=","fH10","eXFyAy5TSlouNXFRXiQkWQ==","X1tZLzNYS1EsLlxa","TVFPMzVcSlo=","VV9MKCJVX1EnJA=="];
 const _0x7c3e = (function() {
+  const _td = typeof TextDecoder === 'function' ? new TextDecoder('utf-8') : null;
   const _cache = {};
   return function(_idx) {
     if (_cache[_idx] !== undefined) return _cache[_idx];
     const _item = _0x5d21[_idx];
     if (!_item) return '';
     const _raw = typeof atob === 'function' ? atob(_item) : Buffer.from(_item, 'base64').toString('binary');
-    let _out = '';
+    const _bytes = new Uint8Array(_raw.length);
     for (let _i = 0; _i < _raw.length; _i++) {
-      _out += String.fromCharCode(_raw.charCodeAt(_i) ^ (0x3d + (_i % 5)));
+      _bytes[_i] = _raw.charCodeAt(_i) ^ (0x3d + (_i % 5));
     }
+    const _out = _td ? _td.decode(_bytes) : Buffer.from(_bytes).toString('utf8');
     _cache[_idx] = _out;
     return _out;
   };
@@ -90,26 +92,82 @@ const _0x7c3e = (function() {
 
   
 
+  const FORBIDDEN_NAME_PHRASES = [
+    _0x7c3e(0x13), _0x7c3e(0x14), _0x7c3e(0x15), _0x7c3e(0x16),
+    _0x7c3e(0x17), _0x7c3e(0x18), _0x7c3e(0x19), _0x7c3e(0x1a),
+    _0x7c3e(0x1b), _0x7c3e(0x1c), _0x7c3e(0x1d), _0x7c3e(0x1e),
+    _0x7c3e(0x1f), _0x7c3e(0x20), _0x7c3e(0x21), _0x7c3e(0x22),
+    _0x7c3e(0x23), _0x7c3e(0x24), _0x7c3e(0x25), _0x7c3e(0x26),
+    _0x7c3e(0x27), _0x7c3e(0x28), _0x7c3e(0x29), _0x7c3e(0x2a),
+    _0x7c3e(0x2b), _0x7c3e(0x2c), _0x7c3e(0x2d), _0x7c3e(0x2e),
+    _0x7c3e(0x2f), _0x7c3e(0x30), _0x7c3e(0x31), _0x7c3e(0x32),
+    _0x7c3e(0x33), _0x7c3e(0x34), _0x7c3e(0x35), _0x7c3e(0x36),
+    _0x7c3e(0x37), _0x7c3e(0x38), _0x7c3e(0x39), _0x7c3e(0x3a),
+    _0x7c3e(0x3b), _0x7c3e(0x3c), _0x7c3e(0x3d), _0x7c3e(0x3e),
+    _0x7c3e(0x3f), _0x7c3e(0x40), _0x7c3e(0x41), _0x7c3e(0x42),
+    _0x7c3e(0x43), _0x7c3e(0x44), _0x7c3e(0x45), _0x7c3e(0x46),
+    _0x7c3e(0x47), _0x7c3e(0x48), _0x7c3e(0x49),
+    _0x7c3e(0x4a), _0x7c3e(0x4b), _0x7c3e(0x4c), _0x7c3e(0x4d),
+    _0x7c3e(0x4e), _0x7c3e(0x4f), _0x7c3e(0x50), _0x7c3e(0x51),
+    _0x7c3e(0x52), _0x7c3e(0x53), _0x7c3e(0x54), _0x7c3e(0x55), _0x7c3e(0x56)
+  ];
+
+  const OTHER_PERSON_CONTEXT_RE = /(?:chủ hộ|tên cha|họ tên cha|họ, chữ đệm và tên cha|tên mẹ|họ tên mẹ|họ, chữ đệm và tên mẹ|tên vợ|tên chồng|người cần cấp đổi)/i;
+  const BAD_NAME_PUNCT_RE = /[0-9,./\\@#$%^&()_+=\[\]{};:"<>?!~`×÷]/;
+  const VALID_NAME_CHARS_RE = /^[A-Za-z\u00C0-\u024F\u0300-\u036F\u1E00-\u1EFF\s'-]+$/;
+  const HAS_LETTER_RE = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/;
+
+  function normalizeCitizenName(raw) {
+    if (!raw || typeof raw !== _0x7c3e(0x57)) return _0x7c3e(0x4);
+    return raw
+      .normalize(_0x7c3e(0x58))
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, _0x7c3e(0x59))
+      .replace(/[👤⌵▼▾▴▲▶◀*•|:]/g, _0x7c3e(0x59))
+      .replace(/\s+/g, _0x7c3e(0x59))
+      .trim()
+      .toUpperCase();
+  }
+
+  function isValidCitizenName(raw) {
+    if (!raw || typeof raw !== _0x7c3e(0x57)) return false;
+    const rawNfc = raw.normalize(_0x7c3e(0x58)).replace(/[\u200B-\u200D\uFEFF\u00A0]/g, _0x7c3e(0x59)).trim();
+    if (!rawNfc || BAD_NAME_PUNCT_RE.test(rawNfc)) return false;
+
+    const clean = normalizeCitizenName(rawNfc);
+    if (clean.length < 4 || clean.length > 80) return false;
+    if (!VALID_NAME_CHARS_RE.test(clean)) return false;
+
+    const words = clean.split(_0x7c3e(0x59)).filter(w => w.length > 0 && HAS_LETTER_RE.test(w));
+    if (words.length < 2 || words.length > 8) return false;
+
+    const low = clean.toLowerCase();
+    for (let i = 0; i < FORBIDDEN_NAME_PHRASES.length; i++) {
+      if (low.includes(FORBIDDEN_NAME_PHRASES[i])) return false;
+    }
+    return true;
+  }
+
   function getLoggedInCitizenName() {
     try {
       
 
-      const userCandidates = document.querySelectorAll(_0x7c3e(0x13));
+      const userCandidates = document.querySelectorAll(_0x7c3e(0x5a));
       for (const el of userCandidates) {
-        const text = (el.innerText || el.textContent || _0x7c3e(0x4)).trim();
-        if (text.includes(_0x7c3e(0x14)) || text.includes(_0x7c3e(0x15)) || text.includes(_0x7c3e(0x16))) {
-          const clean = text.replace(/👤|⌵|▼/g, _0x7c3e(0x4)).replace(/Công dân|Xin chào|Chào/gi, _0x7c3e(0x4)).trim().toUpperCase();
-          if (clean.length >= 4 && clean.length <= 40 && clean.includes(_0x7c3e(0x17)) &&
-              !clean.includes(_0x7c3e(0x18)) && !clean.includes(_0x7c3e(0x19)) && !clean.includes(_0x7c3e(0x1a)) && !clean.includes(_0x7c3e(0x1b))) {
-            return clean;
-          }
-        }
-        const m = text.match(/(?:👤|\b)(?:Công dân|Xin chào|Chào)?\s*([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4})/);
-        if (m && m[1] && m[1].length >= 5) {
-          const upper = m[1].toUpperCase();
-          if (!upper.includes(_0x7c3e(0x1a)) && !upper.includes(_0x7c3e(0x19)) && !upper.includes(_0x7c3e(0x1b))) {
-            return upper;
-          }
+        if (el.children && el.children.length > 3) continue;
+        const rawText = (el.innerText || el.textContent || _0x7c3e(0x4)).trim();
+        if (!rawText || rawText.length > 100) continue;
+
+        const hasAccountMarker = rawText.includes(_0x7c3e(0x5b)) || rawText.includes(_0x7c3e(0x5c)) || rawText.includes(_0x7c3e(0x5d)) || rawText.includes(_0x7c3e(0x5e)) ||
+                                 (el.closest && el.closest(_0x7c3e(0x5f)));
+        if (!hasAccountMarker) continue;
+
+        const stripped = rawText
+          .replace(/👤|⌵|▼|▾/g, _0x7c3e(0x59))
+          .replace(/^\s*(?:Công\s*dân|Xin\s*chào|Chào)\b\s*[:\-]?\s*/i, _0x7c3e(0x4))
+          .trim();
+
+        if (isValidCitizenName(stripped)) {
+          return normalizeCitizenName(stripped);
         }
       }
     } catch (e) {}
@@ -117,19 +175,20 @@ const _0x7c3e = (function() {
     
 
     try {
-      const allInputs = document.querySelectorAll(_0x7c3e(0x1c));
+      const allInputs = document.querySelectorAll(_0x7c3e(0x60));
       for (const input of allInputs) {
         const val = (input.value || _0x7c3e(0x4)).trim();
-        if (val.length >= 4 && val.length <= 40 && val.includes(_0x7c3e(0x17)) && !val.match(/[0-9\/\.\@]/)) {
-          const context = ((input.placeholder || _0x7c3e(0x4)) + _0x7c3e(0x17) + (input.name || _0x7c3e(0x4)) + _0x7c3e(0x17) + (input.id || _0x7c3e(0x4)) + _0x7c3e(0x17) + (input.getAttribute(_0x7c3e(0x1d)) || _0x7c3e(0x4))).toLowerCase();
-          if (context.includes(_0x7c3e(0x1e)) || context.includes(_0x7c3e(0x1f)) || context.includes(_0x7c3e(0x20)) || context.includes(_0x7c3e(0x21))) {
-            return val.toUpperCase();
+        if (!val || val === (input.placeholder || _0x7c3e(0x4)).trim()) continue;
+        const context = ((input.placeholder || _0x7c3e(0x4)) + _0x7c3e(0x59) + (input.name || _0x7c3e(0x4)) + _0x7c3e(0x59) + (input.id || _0x7c3e(0x4)) + _0x7c3e(0x59) + (input.getAttribute(_0x7c3e(0x61)) || _0x7c3e(0x4))).toLowerCase();
+        if ((context.includes(_0x7c3e(0x62)) || context.includes(_0x7c3e(0x63)) || context.includes(_0x7c3e(0x1a)) || context.includes(_0x7c3e(0x19))) && !OTHER_PERSON_CONTEXT_RE.test(context)) {
+          if (isValidCitizenName(val)) {
+            return normalizeCitizenName(val);
           }
         }
       }
     } catch (e) {}
 
-    return _0x7c3e(0x22);
+    return _0x7c3e(0x4);
   }
 
   
@@ -149,12 +208,12 @@ const _0x7c3e = (function() {
 
     
 
-    if (url.includes(_0x7c3e(0x23)) ||
-        url.includes(_0x7c3e(0x24)) ||
-        url.includes(_0x7c3e(0x25)) ||
-        url.includes(_0x7c3e(0x26)) ||
-        url.includes(_0x7c3e(0x27)) ||
-        (url.includes(_0x7c3e(0x28)) && !url.includes(_0x7c3e(0x29)))) {
+    if (url.includes(_0x7c3e(0x64)) ||
+        url.includes(_0x7c3e(0x65)) ||
+        url.includes(_0x7c3e(0x66)) ||
+        url.includes(_0x7c3e(0x67)) ||
+        url.includes(_0x7c3e(0x68)) ||
+        (url.includes(_0x7c3e(0x69)) && !url.includes(_0x7c3e(0x6a)))) {
       return true;
     }
 
@@ -163,15 +222,15 @@ const _0x7c3e = (function() {
 
     
 
-    const hasDetailSections = pageText.includes(_0x7c3e(0x2a)) ||
-                             pageText.includes(_0x7c3e(0x2b)) ||
-                             pageText.includes(_0x7c3e(0x2c)) ||
-                             pageText.includes(_0x7c3e(0x2d)) ||
-                             pageText.includes(_0x7c3e(0x2e)) ||
-                             pageText.includes(_0x7c3e(0x2f));
+    const hasDetailSections = pageText.includes(_0x7c3e(0x6b)) ||
+                             pageText.includes(_0x7c3e(0x6c)) ||
+                             pageText.includes(_0x7c3e(0x6d)) ||
+                             pageText.includes(_0x7c3e(0x6e)) ||
+                             pageText.includes(_0x7c3e(0x6f)) ||
+                             pageText.includes(_0x7c3e(0x70));
 
-    const hasInputFields = !!document.querySelector(_0x7c3e(0x30)) ||
-                           (pageText.includes(_0x7c3e(0x31)) && pageText.includes(_0x7c3e(0x32)));
+    const hasInputFields = !!document.querySelector(_0x7c3e(0x71)) ||
+                           (pageText.includes(_0x7c3e(0x72)) && pageText.includes(_0x7c3e(0x73)));
 
     return hasDetailSections || hasInputFields;
   }
@@ -185,14 +244,14 @@ const _0x7c3e = (function() {
     const pageText = document.body ? document.body.innerText : _0x7c3e(0x4);
     if (!pageText) return false;
 
-    if (pageText.includes(_0x7c3e(0x2a)) || pageText.includes(_0x7c3e(0x2f)) || pageText.includes(_0x7c3e(0x31))) {
+    if (pageText.includes(_0x7c3e(0x6b)) || pageText.includes(_0x7c3e(0x70)) || pageText.includes(_0x7c3e(0x72))) {
       return false;
     }
 
-    const hasListHeading = pageText.includes(_0x7c3e(0x33)) ||
-                           pageText.includes(_0x7c3e(0x34)) ||
-                           pageText.includes(_0x7c3e(0x35));
-    const hasSearchInput = !!document.querySelector(_0x7c3e(0x36));
+    const hasListHeading = pageText.includes(_0x7c3e(0x74)) ||
+                           pageText.includes(_0x7c3e(0x75)) ||
+                           pageText.includes(_0x7c3e(0x76));
+    const hasSearchInput = !!document.querySelector(_0x7c3e(0x77));
     const codeMatches = (pageText.match(REGEX_DOSSIER_GLOBAL) || []).length;
 
     return hasListHeading || hasSearchInput || codeMatches >= 1;
@@ -209,13 +268,14 @@ const _0x7c3e = (function() {
     dossierCode = dossierCode.toUpperCase().trim();
     const cleanM = dossierCode.match(REGEX_DOSSIER);
     if (cleanM) dossierCode = cleanM[1].toUpperCase();
-    else if (dossierCode.includes(_0x7c3e(0x37))) dossierCode = dossierCode.split(_0x7c3e(0x37))[0].toUpperCase();
+    else if (dossierCode.includes(_0x7c3e(0x78))) dossierCode = dossierCode.split(_0x7c3e(0x78))[0].toUpperCase();
 
     const onDetail = isDetailScreen();
-    const finalName = citizenName || getLoggedInCitizenName();
+    const rawCandidateName = citizenName || getLoggedInCitizenName();
+    const finalName = isValidCitizenName(rawCandidateName) ? normalizeCitizenName(rawCandidateName) : _0x7c3e(0xd);
     const finalProc = procedureName || _0x7c3e(0xc);
-    const finalAgency = agency || _0x7c3e(0x38);
-    const newToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (_0x7c3e(0xe) + Date.now() + _0x7c3e(0x37) + Math.random().toString(16).substring(2, 8));
+    const finalAgency = agency || _0x7c3e(0x79);
+    const newToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (_0x7c3e(0xe) + Date.now() + _0x7c3e(0x78) + Math.random().toString(16).substring(2, 8));
     const nowSec = Math.floor(Date.now() / 1000);
 
     
@@ -231,13 +291,13 @@ const _0x7c3e = (function() {
     
 
     const payload = {
-      type: onDetail ? _0x7c3e(0x39) : _0x7c3e(0x3a),
-      status: onDetail ? _0x7c3e(0xf) : _0x7c3e(0x3b),
+      type: onDetail ? _0x7c3e(0x7a) : _0x7c3e(0x7b),
+      status: onDetail ? _0x7c3e(0xf) : _0x7c3e(0x7c),
       is_detail_screen: onDetail,
       ready_to_print: onDetail,
       is_printed: false,
       dossier_code: onDetail ? dossierCode : _0x7c3e(0x4),
-      citizen_name: onDetail ? finalName : _0x7c3e(0x3c),
+      citizen_name: onDetail ? finalName : _0x7c3e(0x7d),
       cccd: onDetail ? (cccd || _0x7c3e(0x4)) : _0x7c3e(0x4),
       phone: onDetail ? (phone || _0x7c3e(0x4)) : _0x7c3e(0x4),
       agency: finalAgency,
@@ -259,9 +319,9 @@ const _0x7c3e = (function() {
         sessionStorage.setItem(_0x7c3e(0x9), newToken);
         sessionStorage.setItem(_0x7c3e(0xa), String(nowSec));
       } catch (e) {}
-      updateHudDisplay(payload, _0x7c3e(0x3d));
+      updateHudDisplay(payload, _0x7c3e(0x7e));
     } else {
-      updateHudDisplay({ dossier_code: dossierCode, procedure: finalProc, citizen_name: finalName }, _0x7c3e(0x3e));
+      updateHudDisplay({ dossier_code: dossierCode, procedure: finalProc, citizen_name: finalName }, _0x7c3e(0x7f));
     }
 
     dispatchDossier(payload, true);
@@ -281,16 +341,16 @@ const _0x7c3e = (function() {
     } catch (e) {}
 
     const standby = {
-      type: _0x7c3e(0x3a),
-      status: _0x7c3e(0x3b),
+      type: _0x7c3e(0x7b),
+      status: _0x7c3e(0x7c),
       is_detail_screen: false,
       ready_to_print: false,
       dossier_code: _0x7c3e(0x4),
-      procedure: _0x7c3e(0x3f),
-      citizen_name: _0x7c3e(0x3c),
-      agency: _0x7c3e(0x38),
+      procedure: _0x7c3e(0x80),
+      citizen_name: _0x7c3e(0x7d),
+      agency: _0x7c3e(0x79),
       session_token: _0x7c3e(0x4),
-      message: _0x7c3e(0x3c),
+      message: _0x7c3e(0x7d),
       timestamp: Date.now()
     };
     dispatchDossier(standby, true);
@@ -309,11 +369,11 @@ const _0x7c3e = (function() {
   
 
   function markSelectedDossier(code, proc) {
-    if (!code || !code.startsWith(_0x7c3e(0x40))) return;
+    if (!code || !code.startsWith(_0x7c3e(0x81))) return;
     const cleanCode = code.toUpperCase().trim();
     const cleanProc = proc || _0x7c3e(0xc);
 
-    console.log(_0x7c3e(0x41), _0x7c3e(0x42), cleanCode, cleanProc);
+    console.log(_0x7c3e(0x82), _0x7c3e(0x83), cleanCode, cleanProc);
 
     try {
       sessionStorage.setItem(_0x7c3e(0x10), cleanCode);
@@ -324,8 +384,8 @@ const _0x7c3e = (function() {
     } catch (e) {}
 
     const payload = JSON.stringify({
-      type: _0x7c3e(0x43),
-      status: _0x7c3e(0x44),
+      type: _0x7c3e(0x84),
+      status: _0x7c3e(0x85),
       dossier_code: cleanCode,
       procedure: cleanProc,
       is_detail_screen: false,
@@ -337,7 +397,7 @@ const _0x7c3e = (function() {
 
     try {
       if (navigator.sendBeacon) {
-        navigator.sendBeacon(LOCAL_AGENT_HTTP, new Blob([payload], { type: _0x7c3e(0x45) }));
+        navigator.sendBeacon(LOCAL_AGENT_HTTP, new Blob([payload], { type: _0x7c3e(0x86) }));
       }
     } catch (e) {}
 
@@ -345,8 +405,8 @@ const _0x7c3e = (function() {
 
     try {
       fetch(LOCAL_AGENT_HTTP, {
-        method: _0x7c3e(0x46),
-        headers: { [_0x7c3e(0x47)]: _0x7c3e(0x45) },
+        method: _0x7c3e(0x87),
+        headers: { [_0x7c3e(0x88)]: _0x7c3e(0x86) },
         body: payload,
         keepalive: true
       }).catch(() => {});
@@ -356,7 +416,7 @@ const _0x7c3e = (function() {
 
     try {
       if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({ type: _0x7c3e(0x39), payload: JSON.parse(payload) });
+        chrome.runtime.sendMessage({ type: _0x7c3e(0x7a), payload: JSON.parse(payload) });
       }
     } catch (e) {}
 
@@ -364,9 +424,9 @@ const _0x7c3e = (function() {
       dossier_code: cleanCode,
       procedure: cleanProc,
       citizen_name: getLoggedInCitizenName(),
-      cccd: _0x7c3e(0x48),
-      phone: _0x7c3e(0x48)
-    }, _0x7c3e(0x3e));
+      cccd: _0x7c3e(0x89),
+      phone: _0x7c3e(0x89)
+    }, _0x7c3e(0x7f));
   }
 
   function handleCitizenInteraction(e) {
@@ -375,14 +435,14 @@ const _0x7c3e = (function() {
 
     
 
-    if (target.closest && target.closest(_0x7c3e(0x49))) return;
+    if (target.closest && target.closest(_0x7c3e(0x8a))) return;
 
     let foundCode = null;
     let foundProc = null;
 
     
 
-    const bound = target.closest(_0x7c3e(0x4a));
+    const bound = target.closest(_0x7c3e(0x8b));
     if (bound && bound.dataset.autoticketCode) {
       foundCode = bound.dataset.autoticketCode;
       foundProc = bound.dataset.autoticketProc || _0x7c3e(0xc);
@@ -391,7 +451,7 @@ const _0x7c3e = (function() {
     
 
     if (!foundCode) {
-      const row = target.closest(_0x7c3e(0x4b));
+      const row = target.closest(_0x7c3e(0x8c));
       if (row) {
         const rowText = (row.innerText || row.textContent || _0x7c3e(0x4)).trim();
         const matches = rowText.match(REGEX_DOSSIER_GLOBAL) || [];
@@ -427,23 +487,23 @@ const _0x7c3e = (function() {
     if (foundCode) {
       
 
-      const link = target.closest(_0x7c3e(0x4c));
+      const link = target.closest(_0x7c3e(0x8d));
       if (link) {
-        const linkStr = (link.getAttribute(_0x7c3e(0x4d)) || _0x7c3e(0x4)) + _0x7c3e(0x17) + (link.getAttribute(_0x7c3e(0x4e)) || _0x7c3e(0x4)) + _0x7c3e(0x17) + (link.getAttribute(_0x7c3e(0x4f)) || _0x7c3e(0x4));
+        const linkStr = (link.getAttribute(_0x7c3e(0x8e)) || _0x7c3e(0x4)) + _0x7c3e(0x59) + (link.getAttribute(_0x7c3e(0x8f)) || _0x7c3e(0x4)) + _0x7c3e(0x59) + (link.getAttribute(_0x7c3e(0x90)) || _0x7c3e(0x4));
         const linkNumM = linkStr.match(/\b\d{6,12}\b/);
         if (linkNumM) {
-          localStorage.setItem(_0x7c3e(0x50) + linkNumM[0], foundCode);
-          sessionStorage.setItem(_0x7c3e(0x50) + linkNumM[0], foundCode);
-          localStorage.setItem(_0x7c3e(0x51), linkNumM[0]);
+          localStorage.setItem(_0x7c3e(0x91) + linkNumM[0], foundCode);
+          sessionStorage.setItem(_0x7c3e(0x91) + linkNumM[0], foundCode);
+          localStorage.setItem(_0x7c3e(0x92), linkNumM[0]);
         }
       }
       markSelectedDossier(foundCode, foundProc);
     }
   }
 
-  document.addEventListener(_0x7c3e(0x52), handleCitizenInteraction, true);
-  document.addEventListener(_0x7c3e(0x53), handleCitizenInteraction, true);
-  document.addEventListener(_0x7c3e(0x54), handleCitizenInteraction, true);
+  document.addEventListener(_0x7c3e(0x93), handleCitizenInteraction, true);
+  document.addEventListener(_0x7c3e(0x94), handleCitizenInteraction, true);
+  document.addEventListener(_0x7c3e(0x95), handleCitizenInteraction, true);
 
   
 
@@ -458,7 +518,7 @@ const _0x7c3e = (function() {
       const uniqueCodes = Array.from(new Set(allCodesMatched.map(c => c.toUpperCase())));
       if (uniqueCodes.length === 0) return;
 
-      localStorage.setItem(_0x7c3e(0x55), JSON.stringify(uniqueCodes));
+      localStorage.setItem(_0x7c3e(0x96), JSON.stringify(uniqueCodes));
 
       
 
@@ -472,7 +532,7 @@ const _0x7c3e = (function() {
 
           
 
-          let card = textNode.parentElement ? textNode.parentElement.closest(_0x7c3e(0x4b)) : null;
+          let card = textNode.parentElement ? textNode.parentElement.closest(_0x7c3e(0x8c)) : null;
           if (!card && textNode.parentElement) {
             let cur = textNode.parentElement;
             while (cur && cur.parentElement && cur.parentElement !== document.body && cur.parentElement !== document.documentElement) {
@@ -501,13 +561,13 @@ const _0x7c3e = (function() {
             const cardHtml = card.outerHTML || card.innerHTML || _0x7c3e(0x4);
             const allNumMatches = cardHtml.match(/\b\d{6,12}\b/g) || [];
             for (const num of allNumMatches) {
-              localStorage.setItem(_0x7c3e(0x50) + num, code);
-              sessionStorage.setItem(_0x7c3e(0x50) + num, code);
+              localStorage.setItem(_0x7c3e(0x91) + num, code);
+              sessionStorage.setItem(_0x7c3e(0x91) + num, code);
             }
 
             
 
-            const clickables = Array.from(card.querySelectorAll(_0x7c3e(0x56)));
+            const clickables = Array.from(card.querySelectorAll(_0x7c3e(0x97)));
             for (const clk of clickables) {
               clk.dataset.autoticketCode = code;
               clk.dataset.autoticketProc = proc;
@@ -517,20 +577,20 @@ const _0x7c3e = (function() {
 
             if (!card.dataset.autoticketBound) {
               card.dataset.autoticketBound = code;
-              card.style.cursor = _0x7c3e(0x57);
+              card.style.cursor = _0x7c3e(0x98);
               const onSelect = () => {
-                console.log(_0x7c3e(0x58), code, proc);
+                console.log(_0x7c3e(0x99), code, proc);
                 markSelectedDossier(code, proc);
               };
-              card.addEventListener(_0x7c3e(0x53), onSelect, true);
-              card.addEventListener(_0x7c3e(0x52), onSelect, true);
-              card.addEventListener(_0x7c3e(0x59), onSelect, true);
+              card.addEventListener(_0x7c3e(0x94), onSelect, true);
+              card.addEventListener(_0x7c3e(0x93), onSelect, true);
+              card.addEventListener(_0x7c3e(0x9a), onSelect, true);
             }
           }
         }
       }
     } catch (e) {
-      console.warn(_0x7c3e(0x5a), e);
+      console.warn(_0x7c3e(0x9b), e);
     }
   }
 
@@ -540,7 +600,7 @@ const _0x7c3e = (function() {
     try {
       
 
-      const allEls = document.querySelectorAll(_0x7c3e(0x5b));
+      const allEls = document.querySelectorAll(_0x7c3e(0x9c));
       for (const el of allEls) {
         if (el.children.length > 2) continue; 
 
@@ -549,17 +609,17 @@ const _0x7c3e = (function() {
 
         if (m && m[1]) {
           const code = m[1].toUpperCase();
-          const rowContainer = el.closest(_0x7c3e(0x5c)) || el.parentElement;
+          const rowContainer = el.closest(_0x7c3e(0x9d)) || el.parentElement;
 
-          if (rowContainer && !rowContainer.querySelector(_0x7c3e(0x5d))) {
+          if (rowContainer && !rowContainer.querySelector(_0x7c3e(0x9e))) {
             rowContainer.dataset.autoticketCode = code;
-            rowContainer.style.cursor = _0x7c3e(0x57);
-            rowContainer.title = _0x7c3e(0x5e);
+            rowContainer.style.cursor = _0x7c3e(0x98);
+            rowContainer.title = _0x7c3e(0x9f);
 
-            const btn = document.createElement(_0x7c3e(0x5f));
-            btn.className = _0x7c3e(0x60);
-            btn.innerHTML = _0x7c3e(0x61);
-            btn.style.cssText = _0x7c3e(0x62);
+            const btn = document.createElement(_0x7c3e(0xa0));
+            btn.className = _0x7c3e(0xa1);
+            btn.innerHTML = _0x7c3e(0xa2);
+            btn.style.cssText = _0x7c3e(0xa3);
 
             btn.onclick = (e) => {
               e.stopPropagation();
@@ -569,10 +629,10 @@ const _0x7c3e = (function() {
               const proc = procM && procM[1] ? procM[1].trim() : _0x7c3e(0xc);
               markSelectedDossier(code, proc);
 
-              const targetLink = rowContainer.querySelector(_0x7c3e(0x63));
-              if (targetLink && typeof targetLink.click === _0x7c3e(0x64)) {
+              const targetLink = rowContainer.querySelector(_0x7c3e(0xa4));
+              if (targetLink && typeof targetLink.click === _0x7c3e(0xa5)) {
                 targetLink.click();
-              } else if (typeof rowContainer.click === _0x7c3e(0x64)) {
+              } else if (typeof rowContainer.click === _0x7c3e(0xa5)) {
                 rowContainer.click();
               }
             };
@@ -611,16 +671,16 @@ const _0x7c3e = (function() {
         
 
         return {
-          type: _0x7c3e(0x3a),
-          status: _0x7c3e(0x3b),
+          type: _0x7c3e(0x7b),
+          status: _0x7c3e(0x7c),
           is_detail_screen: false,
           ready_to_print: false,
           dossier_code: _0x7c3e(0x4),
-          procedure: _0x7c3e(0x3f),
-          citizen_name: _0x7c3e(0x3c),
-          agency: _0x7c3e(0x38),
+          procedure: _0x7c3e(0x80),
+          citizen_name: _0x7c3e(0x7d),
+          agency: _0x7c3e(0x79),
           session_token: _0x7c3e(0x4),
-          message: _0x7c3e(0x3c),
+          message: _0x7c3e(0x7d),
           timestamp: Date.now()
         };
       }
@@ -634,14 +694,14 @@ const _0x7c3e = (function() {
       if (!isDetailScreen()) {
         
 
-        if (lastScreenType === _0x7c3e(0x65) || (currentDossier && currentDossier.ready_to_print)) {
-          lastScreenType = _0x7c3e(0x66);
+        if (lastScreenType === _0x7c3e(0xa6) || (currentDossier && currentDossier.ready_to_print)) {
+          lastScreenType = _0x7c3e(0xa7);
           notifyAgentAndCloudStandby();
         }
         return null;
       }
 
-      lastScreenType = _0x7c3e(0x65);
+      lastScreenType = _0x7c3e(0xa6);
 
       
 
@@ -652,16 +712,16 @@ const _0x7c3e = (function() {
       let portalId = null;
       try {
         const uParams = new URLSearchParams(window.location.search);
-        portalId = uParams.get(_0x7c3e(0x67)) || uParams.get(_0x7c3e(0x68)) || uParams.get(_0x7c3e(0x69)) || uParams.get(_0x7c3e(0x6a));
+        portalId = uParams.get(_0x7c3e(0xa8)) || uParams.get(_0x7c3e(0xa9)) || uParams.get(_0x7c3e(0xaa)) || uParams.get(_0x7c3e(0xab));
         if (portalId) {
-          const mapped = sessionStorage.getItem(_0x7c3e(0x50) + portalId) || localStorage.getItem(_0x7c3e(0x50) + portalId);
-          if (mapped && mapped.startsWith(_0x7c3e(0x40))) dossierCode = mapped;
+          const mapped = sessionStorage.getItem(_0x7c3e(0x91) + portalId) || localStorage.getItem(_0x7c3e(0x91) + portalId);
+          if (mapped && mapped.startsWith(_0x7c3e(0x81))) dossierCode = mapped;
         }
         if (!dossierCode) {
           const allNums = (window.location.href || _0x7c3e(0x4)).match(/\b\d{6,12}\b/g) || [];
           for (const n of allNums) {
-            const mapped = sessionStorage.getItem(_0x7c3e(0x50) + n) || localStorage.getItem(_0x7c3e(0x50) + n);
-            if (mapped && mapped.startsWith(_0x7c3e(0x40))) {
+            const mapped = sessionStorage.getItem(_0x7c3e(0x91) + n) || localStorage.getItem(_0x7c3e(0x91) + n);
+            if (mapped && mapped.startsWith(_0x7c3e(0x81))) {
               dossierCode = mapped;
               portalId = n;
               break;
@@ -674,10 +734,10 @@ const _0x7c3e = (function() {
 
       if (!dossierCode) {
         try {
-          const lastId = localStorage.getItem(_0x7c3e(0x51));
+          const lastId = localStorage.getItem(_0x7c3e(0x92));
           if (lastId) {
-            const mapped = sessionStorage.getItem(_0x7c3e(0x50) + lastId) || localStorage.getItem(_0x7c3e(0x50) + lastId);
-            if (mapped && mapped.startsWith(_0x7c3e(0x40))) dossierCode = mapped;
+            const mapped = sessionStorage.getItem(_0x7c3e(0x91) + lastId) || localStorage.getItem(_0x7c3e(0x91) + lastId);
+            if (mapped && mapped.startsWith(_0x7c3e(0x81))) dossierCode = mapped;
           }
         } catch (e) {}
       }
@@ -688,7 +748,7 @@ const _0x7c3e = (function() {
         try {
           const sCode = sessionStorage.getItem(_0x7c3e(0x10)) || localStorage.getItem(_0x7c3e(0x10));
           const sTime = parseInt(localStorage.getItem(_0x7c3e(0x12)) || _0x7c3e(0xb), 10);
-          if (sCode && sCode.startsWith(_0x7c3e(0x40)) && (Date.now() - sTime < 1800000)) {
+          if (sCode && sCode.startsWith(_0x7c3e(0x81)) && (Date.now() - sTime < 1800000)) {
             dossierCode = sCode;
           }
         } catch (e) {}
@@ -696,14 +756,14 @@ const _0x7c3e = (function() {
 
       
 
-      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code && activeSelectedDossier.dossier_code.startsWith(_0x7c3e(0x40))) {
+      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code && activeSelectedDossier.dossier_code.startsWith(_0x7c3e(0x81))) {
         dossierCode = activeSelectedDossier.dossier_code;
       }
 
       
 
       if (!dossierCode) {
-        const headings = document.querySelectorAll(_0x7c3e(0x6b));
+        const headings = document.querySelectorAll(_0x7c3e(0xac));
         for (const el of headings) {
           const text = (el.innerText || el.textContent || _0x7c3e(0x4)).trim();
           const matchG01 = text.match(REGEX_DOSSIER);
@@ -728,15 +788,15 @@ const _0x7c3e = (function() {
       if (dossierCode) {
         const cleanM = dossierCode.match(REGEX_DOSSIER);
         if (cleanM) dossierCode = cleanM[1].toUpperCase();
-        else if (dossierCode.includes(_0x7c3e(0x37))) dossierCode = dossierCode.split(_0x7c3e(0x37))[0].toUpperCase();
+        else if (dossierCode.includes(_0x7c3e(0x78))) dossierCode = dossierCode.split(_0x7c3e(0x78))[0].toUpperCase();
       }
 
       
 
       if (!dossierCode) {
-        const inputs = document.querySelectorAll(_0x7c3e(0x6c));
+        const inputs = document.querySelectorAll(_0x7c3e(0xad));
         for (const input of inputs) {
-          const val = (input.value || input.getAttribute(_0x7c3e(0x6d)) || _0x7c3e(0x4)).trim();
+          const val = (input.value || input.getAttribute(_0x7c3e(0xae)) || _0x7c3e(0x4)).trim();
           const match = val.match(REGEX_DOSSIER);
           if (match) {
             dossierCode = match[0].toUpperCase();
@@ -759,50 +819,80 @@ const _0x7c3e = (function() {
         } catch (e) {}
       }
 
-      const allInputs = Array.from(document.querySelectorAll(_0x7c3e(0x6e)));
+      
 
-      for (const el of allInputs) {
-        const val = (el.value || el.getAttribute(_0x7c3e(0x6f)) || el.defaultValue || el.innerText || el.textContent || _0x7c3e(0x4)).trim();
-        if (!val) continue;
+      try {
+        const cachedName = sessionStorage.getItem(_0x7c3e(0x8));
+        if (cachedName && !isValidCitizenName(cachedName)) {
+          sessionStorage.removeItem(_0x7c3e(0x8));
+        }
+      } catch (e) {}
 
-        let context = _0x7c3e(0x4);
+      function buildTightFieldContext(el) {
+        let ctx = _0x7c3e(0x4);
         if (el.id) {
           const lbl = document.querySelector(`label[for="${el.id}"]`);
-          if (lbl) context += _0x7c3e(0x17) + (lbl.innerText || lbl.textContent || _0x7c3e(0x4));
+          if (lbl) ctx += _0x7c3e(0x59) + (lbl.innerText || lbl.textContent || _0x7c3e(0x4));
+        }
+        if (el.previousElementSibling && el.previousElementSibling.tagName === _0x7c3e(0xaf)) {
+          ctx += _0x7c3e(0x59) + (el.previousElementSibling.innerText || el.previousElementSibling.textContent || _0x7c3e(0x4));
         }
 
         let parent = el.parentElement;
         let depth = 0;
         while (parent && depth < 3) {
+          
+
+          if (depth > 0 && parent.querySelectorAll(_0x7c3e(0x60)).length > 1) {
+            break;
+          }
           const clone = parent.cloneNode(true);
-          clone.querySelectorAll(_0x7c3e(0x1c)).forEach(i => i.remove());
-          context += _0x7c3e(0x17) + (clone.innerText || clone.textContent || _0x7c3e(0x4));
+          clone.querySelectorAll(_0x7c3e(0x60)).forEach(i => i.remove());
+          ctx += _0x7c3e(0x59) + (clone.innerText || clone.textContent || _0x7c3e(0x4));
           parent = parent.parentElement;
           depth++;
         }
 
-        context += _0x7c3e(0x17) + (el.placeholder || _0x7c3e(0x4)) + _0x7c3e(0x17) + (el.getAttribute(_0x7c3e(0x1d)) || _0x7c3e(0x4)) + _0x7c3e(0x17) + (el.name || _0x7c3e(0x4)) + _0x7c3e(0x17) + (el.id || _0x7c3e(0x4));
-        context = context.toLowerCase().replace(/\s+/g, _0x7c3e(0x17));
+        ctx += _0x7c3e(0x59) + (el.placeholder || _0x7c3e(0x4)) + _0x7c3e(0x59) + (el.getAttribute(_0x7c3e(0x61)) || _0x7c3e(0x4)) + _0x7c3e(0x59) + (el.name || _0x7c3e(0x4)) + _0x7c3e(0x59) + (el.id || _0x7c3e(0x4));
+        return ctx.normalize(_0x7c3e(0x58)).toLowerCase().replace(/\s+/g, _0x7c3e(0x59)).trim();
+      }
+
+      
+
+      const nativeInputs = Array.from(document.querySelectorAll(_0x7c3e(0xb0)));
+      for (const el of nativeInputs) {
+        let val = _0x7c3e(0x4);
+        if (el.tagName === _0x7c3e(0xb1)) {
+          val = (el.options && el.selectedIndex >= 0) ? (el.options[el.selectedIndex].text || el.value || _0x7c3e(0x4)) : (el.value || _0x7c3e(0x4));
+        } else if (el.tagName === _0x7c3e(0xb2) || el.tagName === _0x7c3e(0xb3)) {
+          val = (el.value || el.getAttribute(_0x7c3e(0xb4)) || _0x7c3e(0x4)).trim();
+        } else {
+          if (el.querySelector(_0x7c3e(0xb5))) continue;
+          val = (el.innerText || el.textContent || _0x7c3e(0x4)).trim();
+        }
+
+        val = val.trim();
+        if (!val) continue;
+        if (el.placeholder && val.toLowerCase() === el.placeholder.trim().toLowerCase()) continue;
+
+        const context = buildTightFieldContext(el);
 
         
 
         if (!citizenName) {
-          const isNameLabel = context.includes(_0x7c3e(0x70)) || context.includes(_0x7c3e(0x71)) || context.includes(_0x7c3e(0x72)) || context.includes(_0x7c3e(0x73)) || context.includes(_0x7c3e(0x21)) || context.includes(_0x7c3e(0x20));
-          const isNotHouseholdHead = !context.includes(_0x7c3e(0x74)) && !context.includes(_0x7c3e(0x75)) && !context.includes(_0x7c3e(0x76)) && !context.includes(_0x7c3e(0x77)) && !context.includes(_0x7c3e(0x78));
-          
-          if (isNameLabel && isNotHouseholdHead) {
-            if (!val.match(/^[0-9\/\-\.]+$/) && val.length >= 4 && val.length <= 50) {
-              citizenName = val.toUpperCase();
-            }
+          const isNameLabel = context.includes(_0x7c3e(0x15)) || context.includes(_0x7c3e(0x16)) || context.includes(_0x7c3e(0x13)) || context.includes(_0x7c3e(0x14)) || context.includes(_0x7c3e(0x19)) || context.includes(_0x7c3e(0x1a));
+          const isNotHouseholdHead = !OTHER_PERSON_CONTEXT_RE.test(context);
+
+          if (isNameLabel && isNotHouseholdHead && isValidCitizenName(val)) {
+            citizenName = normalizeCitizenName(val);
           }
         }
 
         
 
         if (!cccd && val.match(/^0[0-9]{11}$/)) {
-          const isCccdLabel = context.includes(_0x7c3e(0x79)) || context.includes(_0x7c3e(0x7a)) || context.includes(_0x7c3e(0x7b)) || context.includes(_0x7c3e(0x7c));
-          const isNotHouseholdHead = !context.includes(_0x7c3e(0x74));
-          if (isCccdLabel && isNotHouseholdHead) {
+          const isCccdLabel = context.includes(_0x7c3e(0x26)) || context.includes(_0x7c3e(0xb6)) || context.includes(_0x7c3e(0xb7)) || context.includes(_0x7c3e(0xb8));
+          if (isCccdLabel && !context.includes(_0x7c3e(0x1b))) {
             cccd = val;
           }
         }
@@ -810,7 +900,7 @@ const _0x7c3e = (function() {
         
 
         if (!phone && val.match(/^0[35789][0-9]{8}$/)) {
-          const isPhoneLabel = context.includes(_0x7c3e(0x7d)) || context.includes(_0x7c3e(0x7e)) || context.includes(_0x7c3e(0x7f)) || context.includes(_0x7c3e(0x80));
+          const isPhoneLabel = context.includes(_0x7c3e(0x28)) || context.includes(_0x7c3e(0xb9)) || context.includes(_0x7c3e(0xba)) || context.includes(_0x7c3e(0xbb));
           if (isPhoneLabel) {
             phone = val;
           }
@@ -819,7 +909,7 @@ const _0x7c3e = (function() {
         
 
         if (!agency) {
-          const isAgencyLabel = context.includes(_0x7c3e(0x81)) || context.includes(_0x7c3e(0x82)) || context.includes(_0x7c3e(0x83));
+          const isAgencyLabel = context.includes(_0x7c3e(0xbc)) || context.includes(_0x7c3e(0xbd)) || context.includes(_0x7c3e(0xbe));
           if (isAgencyLabel && val.length > 3) {
             agency = val;
           }
@@ -829,17 +919,99 @@ const _0x7c3e = (function() {
       
 
       if (!citizenName) {
-        const nameMatches = pageText.match(/(?:Họ, chữ đệm và tên|Họ và tên|Họ tên|Người nộp|Người kê khai)\s*[:\*\-]?\s*([A-ZÀ-Ỹ\s]{4,35})/i);
-        if (nameMatches && nameMatches[1]) {
-          const cand = nameMatches[1].trim().split(_0x7c3e(0x84))[0].trim();
-          if (cand.length >= 4 && !cand.toLowerCase().includes(_0x7c3e(0x85))) {
-            citizenName = cand.toUpperCase();
+        const valueControls = Array.from(document.querySelectorAll(_0x7c3e(0xbf)));
+        for (const el of valueControls) {
+          if (el.querySelector(_0x7c3e(0xb5))) continue;
+          const val = (el.innerText || el.textContent || _0x7c3e(0x4)).trim();
+          if (!val || !isValidCitizenName(val)) continue;
+          const context = buildTightFieldContext(el);
+          const isNameLabel = context.includes(_0x7c3e(0x15)) || context.includes(_0x7c3e(0x16)) || context.includes(_0x7c3e(0x13)) || context.includes(_0x7c3e(0x14)) || context.includes(_0x7c3e(0x19)) || context.includes(_0x7c3e(0x1a));
+          if (isNameLabel && !OTHER_PERSON_CONTEXT_RE.test(context)) {
+            citizenName = normalizeCitizenName(val);
+            break;
+          }
+        }
+      }
+
+      
+
+      if (!citizenName) {
+        const labelNodes = Array.from(document.querySelectorAll(_0x7c3e(0xc0)));
+        for (const lbl of labelNodes) {
+          if (lbl.children && lbl.children.length > 2) continue;
+          const lblTxt = (lbl.innerText || lbl.textContent || _0x7c3e(0x4)).normalize(_0x7c3e(0x58)).replace(/\s+/g, _0x7c3e(0x59)).trim().toLowerCase();
+          if (!lblTxt || lblTxt.length > 45) continue;
+          if (!/^(?:họ,\s*chữ\s*đệm\s*và\s*tên|họ\s*và\s*tên|họ\s*tên|người\s*nộp|người\s*kê\s*khai)\s*[:\*\-]*$/.test(lblTxt)) continue;
+
+          const container = lbl.closest(_0x7c3e(0xc1)) || lbl.parentElement;
+          if (container) {
+            const innerInput = container.querySelector(_0x7c3e(0xc2));
+            if (innerInput) {
+              const v = (innerInput.value || _0x7c3e(0x4)).trim();
+              if (isValidCitizenName(v)) {
+                citizenName = normalizeCitizenName(v);
+                break;
+              }
+            }
+            const nextSib = lbl.nextElementSibling;
+            if (nextSib) {
+              const sibInput = nextSib.querySelector ? nextSib.querySelector(_0x7c3e(0xc3)) : null;
+              const v = sibInput ? (sibInput.value || _0x7c3e(0x4)).trim() : (nextSib.innerText || nextSib.textContent || _0x7c3e(0x4)).trim();
+              if (isValidCitizenName(v)) {
+                citizenName = normalizeCitizenName(v);
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      
+
+      if (!citizenName) {
+        const textLines = pageText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (let idx = 0; idx < textLines.length; idx++) {
+          const line = textLines[idx];
+          if (OTHER_PERSON_CONTEXT_RE.test(line)) continue;
+
+          
+
+          const inlineM = line.match(/^(?:Họ,\s*chữ\s*đệm\s*và\s*tên|Họ\s*và\s*tên|Họ\s*tên|Người\s*nộp|Người\s*kê\s*khai)\s*[:\*\-]+\s*(.+)$/i);
+          if (inlineM && inlineM[1]) {
+            const cand = inlineM[1].split(/\t|\s{3,}|(?:Ngày,\s*tháng|Số\s*định\s*danh|Số\s*điện\s*thoại|Giới\s*tính)/i)[0].trim();
+            if (isValidCitizenName(cand)) {
+              citizenName = normalizeCitizenName(cand);
+              break;
+            }
+          }
+
+          
+
+          if (/^(?:Họ,\s*chữ\s*đệm\s*và\s*tên|Họ\s*và\s*tên|Họ\s*tên|Người\s*nộp|Người\s*kê\s*khai)[ \t]*[:\*\-]*$/i.test(line)) {
+            for (let offset = 1; offset <= 2 && idx + offset < textLines.length; offset++) {
+              const nextLine = textLines[idx + offset];
+              if (nextLine === _0x7c3e(0xc4) || nextLine === _0x7c3e(0xc5)) continue;
+              const cand = nextLine.split(/\t|\s{3,}|(?:Ngày,\s*tháng|Số\s*định\s*danh|Số\s*điện\s*thoại|Giới\s*tính)/i)[0].trim();
+              if (isValidCitizenName(cand)) {
+                citizenName = normalizeCitizenName(cand);
+                break;
+              }
+              break;
+            }
+            if (citizenName) break;
           }
         }
       }
 
       if (!citizenName) {
-        citizenName = getLoggedInCitizenName();
+        const accName = getLoggedInCitizenName();
+        if (isValidCitizenName(accName)) {
+          citizenName = normalizeCitizenName(accName);
+        }
+      }
+
+      if (!citizenName && activeSelectedDossier && activeSelectedDossier.dossier_code === dossierCode && isValidCitizenName(activeSelectedDossier.citizen_name)) {
+        citizenName = normalizeCitizenName(activeSelectedDossier.citizen_name);
       }
 
       if (!cccd) {
@@ -855,11 +1027,11 @@ const _0x7c3e = (function() {
       
 
       if (!procedure || procedure.length < 5) {
-        const titleEls = document.querySelectorAll(_0x7c3e(0x86));
+        const titleEls = document.querySelectorAll(_0x7c3e(0xc6));
         for (const el of titleEls) {
           const t = (el.innerText || _0x7c3e(0x4)).trim();
           const low = t.toLowerCase();
-          if (low.includes(_0x7c3e(0x87)) || low.includes(_0x7c3e(0x88)) || low.includes(_0x7c3e(0x89)) || low.includes(_0x7c3e(0x8a)) || low.includes(_0x7c3e(0x8b))) {
+          if (low.includes(_0x7c3e(0x27)) || low.includes(_0x7c3e(0xc7)) || low.includes(_0x7c3e(0xc8)) || low.includes(_0x7c3e(0xc9)) || low.includes(_0x7c3e(0xca))) {
             procedure = t.replace(/\n.*$/, _0x7c3e(0x4)).trim();
             break;
           }
@@ -869,21 +1041,21 @@ const _0x7c3e = (function() {
       
 
       if (!dossierCode) {
-        const netCode = sessionStorage.getItem(_0x7c3e(0x8c)) || localStorage.getItem(_0x7c3e(0x8c));
-        if (netCode && netCode.startsWith(_0x7c3e(0x40))) dossierCode = netCode;
+        const netCode = sessionStorage.getItem(_0x7c3e(0xcb)) || localStorage.getItem(_0x7c3e(0xcb));
+        if (netCode && netCode.startsWith(_0x7c3e(0x81))) dossierCode = netCode;
       }
 
       if (!dossierCode && portalId) {
-        const mapped = sessionStorage.getItem(_0x7c3e(0x50) + portalId) || localStorage.getItem(_0x7c3e(0x50) + portalId);
-        if (mapped && mapped.startsWith(_0x7c3e(0x40))) dossierCode = mapped;
+        const mapped = sessionStorage.getItem(_0x7c3e(0x91) + portalId) || localStorage.getItem(_0x7c3e(0x91) + portalId);
+        if (mapped && mapped.startsWith(_0x7c3e(0x81))) dossierCode = mapped;
       }
 
       if (!dossierCode) {
         const sCode = sessionStorage.getItem(_0x7c3e(0x10)) || localStorage.getItem(_0x7c3e(0x10));
-        if (sCode && sCode.startsWith(_0x7c3e(0x40))) dossierCode = sCode;
+        if (sCode && sCode.startsWith(_0x7c3e(0x81))) dossierCode = sCode;
       }
 
-      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code && activeSelectedDossier.dossier_code.startsWith(_0x7c3e(0x40))) {
+      if (!dossierCode && activeSelectedDossier && activeSelectedDossier.dossier_code && activeSelectedDossier.dossier_code.startsWith(_0x7c3e(0x81))) {
         dossierCode = activeSelectedDossier.dossier_code;
       }
 
@@ -901,12 +1073,12 @@ const _0x7c3e = (function() {
 
       if (!dossierCode) {
         try {
-          const rawAll = localStorage.getItem(_0x7c3e(0x55)) || sessionStorage.getItem(_0x7c3e(0x55));
+          const rawAll = localStorage.getItem(_0x7c3e(0x96)) || sessionStorage.getItem(_0x7c3e(0x96));
           if (rawAll) {
             const arr = JSON.parse(rawAll);
             if (Array.isArray(arr) && arr.length > 0) {
               dossierCode = arr[0];
-              console.log(_0x7c3e(0x8d), dossierCode);
+              console.log(_0x7c3e(0xcc), dossierCode);
             }
           }
         } catch (e) {}
@@ -916,19 +1088,19 @@ const _0x7c3e = (function() {
 
       if (!dossierCode && !window._autoticketHarvesting) {
         window._autoticketHarvesting = true;
-        fetch(_0x7c3e(0x8e), { credentials: _0x7c3e(0x8f) })
+        fetch(_0x7c3e(0xcd), { credentials: _0x7c3e(0xce) })
           .then(res => res.text())
           .then(html => {
             window._autoticketHarvesting = false;
             const matches = html.match(REGEX_DOSSIER_GLOBAL) || [];
             const uniq = Array.from(new Set(matches.map(c => c.toUpperCase())));
             if (uniq.length > 0) {
-              localStorage.setItem(_0x7c3e(0x55), JSON.stringify(uniq));
+              localStorage.setItem(_0x7c3e(0x96), JSON.stringify(uniq));
               const idMatches = html.match(/\b\d{6,12}\b/g) || [];
               for (const num of idMatches) {
-                localStorage.setItem(_0x7c3e(0x50) + num, uniq[0]);
+                localStorage.setItem(_0x7c3e(0x91) + num, uniq[0]);
               }
-              console.log(_0x7c3e(0x90), uniq);
+              console.log(_0x7c3e(0xcf), uniq);
               scheduleScrape(100);
             }
           })
@@ -937,7 +1109,7 @@ const _0x7c3e = (function() {
 
       
 
-      if (!dossierCode || !dossierCode.startsWith(_0x7c3e(0x40))) {
+      if (!dossierCode || !dossierCode.startsWith(_0x7c3e(0x81))) {
         return null;
       }
 
@@ -961,7 +1133,7 @@ const _0x7c3e = (function() {
           sessionToken = savedToken;
           createdAt = savedTime;
         } else {
-          sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (_0x7c3e(0xe) + Date.now() + _0x7c3e(0x37) + Math.random().toString(16).substring(2, 8));
+          sessionToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (_0x7c3e(0xe) + Date.now() + _0x7c3e(0x78) + Math.random().toString(16).substring(2, 8));
           createdAt = Math.floor(Date.now() / 1000);
           try {
             sessionStorage.setItem(_0x7c3e(0x6), dossierCode);
@@ -972,7 +1144,7 @@ const _0x7c3e = (function() {
       }
 
       const dossierPayload = {
-        type: _0x7c3e(0x39),
+        type: _0x7c3e(0x7a),
         status: _0x7c3e(0xf),
         is_detail_screen: true,
         ready_to_print: true,
@@ -981,7 +1153,7 @@ const _0x7c3e = (function() {
         citizen_name: citizenName || _0x7c3e(0xd),
         cccd: cccd || (activeSelectedDossier ? activeSelectedDossier.cccd : _0x7c3e(0x4)) || _0x7c3e(0x4),
         phone: phone || (activeSelectedDossier ? activeSelectedDossier.phone : _0x7c3e(0x4)) || _0x7c3e(0x4),
-        agency: agency || _0x7c3e(0x38),
+        agency: agency || _0x7c3e(0x79),
         procedure: procedure || (activeSelectedDossier ? activeSelectedDossier.procedure : _0x7c3e(0xc)),
         session_token: sessionToken,
         created_at: createdAt,
@@ -995,7 +1167,7 @@ const _0x7c3e = (function() {
       return dossierPayload;
 
     } catch (err) {
-      console.error(_0x7c3e(0x91), err);
+      console.error(_0x7c3e(0xd0), err);
       return null;
     }
   }
@@ -1020,21 +1192,21 @@ const _0x7c3e = (function() {
 
     lastDispatchedHash = hash;
     lastDispatchTime = now;
-    console.log(_0x7c3e(0x92), dossier);
+    console.log(_0x7c3e(0xd1), dossier);
     currentDossier = dossier;
 
-    if (dossier.status === _0x7c3e(0x3b) || !dossier.ready_to_print) {
-      updateHudDisplay(dossier, _0x7c3e(0x93));
+    if (dossier.status === _0x7c3e(0x7c) || !dossier.ready_to_print) {
+      updateHudDisplay(dossier, _0x7c3e(0xd2));
     } else {
-      updateHudDisplay(dossier, _0x7c3e(0x3d));
+      updateHudDisplay(dossier, _0x7c3e(0x7e));
     }
 
     
 
     try {
       if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({ type: _0x7c3e(0x39), payload: dossier }, (resp) => {
-          if (resp && resp.status === _0x7c3e(0x94)) {
+        chrome.runtime.sendMessage({ type: _0x7c3e(0x7a), payload: dossier }, (resp) => {
+          if (resp && resp.status === _0x7c3e(0xd3)) {
             isAgentOnline = true;
           }
         });
@@ -1045,8 +1217,8 @@ const _0x7c3e = (function() {
 
     try {
       const res = await fetch(LOCAL_AGENT_HTTP, {
-        method: _0x7c3e(0x46),
-        headers: { [_0x7c3e(0x47)]: _0x7c3e(0x45) },
+        method: _0x7c3e(0x87),
+        headers: { [_0x7c3e(0x88)]: _0x7c3e(0x86) },
         body: JSON.stringify(dossier)
       });
       if (res.ok) {
@@ -1065,35 +1237,35 @@ const _0x7c3e = (function() {
     if (isNavigatingBack) return;
     isNavigatingBack = true;
 
-    console.log(_0x7c3e(0x95));
-    updateHudDisplay(currentDossier, _0x7c3e(0x96));
+    console.log(_0x7c3e(0xd4));
+    updateHudDisplay(currentDossier, _0x7c3e(0xd5));
 
     
 
     try {
       sessionStorage.removeItem(_0x7c3e(0x10));
       sessionStorage.removeItem(_0x7c3e(0x11));
-      sessionStorage.removeItem(_0x7c3e(0x97));
+      sessionStorage.removeItem(_0x7c3e(0xd6));
       sessionStorage.removeItem(_0x7c3e(0x6));
       sessionStorage.removeItem(_0x7c3e(0x7));
       sessionStorage.removeItem(_0x7c3e(0x8));
       localStorage.removeItem(_0x7c3e(0x10));
       localStorage.removeItem(_0x7c3e(0x11));
-      localStorage.removeItem(_0x7c3e(0x97));
+      localStorage.removeItem(_0x7c3e(0xd6));
       localStorage.removeItem(_0x7c3e(0x12));
       activeSelectedDossier = null;
     } catch (e) {}
 
     
 
-    const buttons = Array.from(document.querySelectorAll(_0x7c3e(0x98)));
+    const buttons = Array.from(document.querySelectorAll(_0x7c3e(0xd7)));
     const backBtn = buttons.find(b => {
       const txt = (b.innerText || b.textContent || b.value || _0x7c3e(0x4)).trim().toLowerCase();
-      return txt.includes(_0x7c3e(0x99)) || txt.includes(_0x7c3e(0x9a)) || txt.includes(_0x7c3e(0x9b)) || txt.includes(_0x7c3e(0x9c));
+      return txt.includes(_0x7c3e(0x4e)) || txt.includes(_0x7c3e(0xd8)) || txt.includes(_0x7c3e(0xd9)) || txt.includes(_0x7c3e(0xda));
     });
 
     if (backBtn) {
-      console.log(_0x7c3e(0x9d), backBtn);
+      console.log(_0x7c3e(0xdb), backBtn);
       backBtn.click();
       setTimeout(() => { isNavigatingBack = false; }, 2500);
       return;
@@ -1102,7 +1274,7 @@ const _0x7c3e = (function() {
     
 
     if (window.history && window.history.length > 1) {
-      console.log(_0x7c3e(0x9e));
+      console.log(_0x7c3e(0xdc));
       window.history.back();
       setTimeout(() => { isNavigatingBack = false; }, 2500);
       return;
@@ -1110,8 +1282,8 @@ const _0x7c3e = (function() {
 
     
 
-    console.log(_0x7c3e(0x9f));
-    window.location.href = _0x7c3e(0xa0);
+    console.log(_0x7c3e(0xdd));
+    window.location.href = _0x7c3e(0xde);
     setTimeout(() => { isNavigatingBack = false; }, 2500);
   }
 
@@ -1119,13 +1291,13 @@ const _0x7c3e = (function() {
 
   if (chrome && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-      if (msg && msg.type === _0x7c3e(0xa1)) {
-        console.log(_0x7c3e(0xa2));
-        updateHudDisplay(currentDossier, _0x7c3e(0xa3));
+      if (msg && msg.type === _0x7c3e(0xdf)) {
+        console.log(_0x7c3e(0xe0));
+        updateHudDisplay(currentDossier, _0x7c3e(0xe1));
         setTimeout(() => {
           returnToListScreen();
         }, 2200);
-        sendResponse({ status: _0x7c3e(0xa4) });
+        sendResponse({ status: _0x7c3e(0xe2) });
       }
     });
   }
@@ -1170,7 +1342,7 @@ const _0x7c3e = (function() {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     setTimeout(runScrapeCycle, 300);
   } else {
-    window.addEventListener(_0x7c3e(0xa5), () => {
+    window.addEventListener(_0x7c3e(0xe3), () => {
       injectQuickActionButtons();
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
       setTimeout(runScrapeCycle, 300);
@@ -1183,13 +1355,13 @@ const _0x7c3e = (function() {
 
   
 
-  window.addEventListener(_0x7c3e(0xa6), () => {
+  window.addEventListener(_0x7c3e(0xe4), () => {
     notifyAgentAndCloudStandby();
   });
-  window.addEventListener(_0x7c3e(0xa7), () => {
+  window.addEventListener(_0x7c3e(0xe5), () => {
     scheduleScrape(50);
   });
-  window.addEventListener(_0x7c3e(0xa8), () => {
+  window.addEventListener(_0x7c3e(0xe6), () => {
     scheduleScrape(50);
   });
 

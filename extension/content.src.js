@@ -80,25 +80,81 @@
   // ========================================================
   // 1. HELPER: BÓC TÁCH TÊN NGƯỜI DÙNG TỪ HEADER CỔNG DVC
   // ========================================================
+  const FORBIDDEN_NAME_PHRASES = [
+    'họ, chữ đệm', 'chữ đệm', 'họ và tên', 'họ tên',
+    'vui lòng', 'chọn hồ sơ', 'người nộp', 'người kê khai',
+    'chủ hộ', 'đại diện', 'người cần cấp', 'cần cấp đổi',
+    'thông tin', 'nhập họ', 'nhập tên', 'ngày, tháng',
+    'ngày sinh', 'năm sinh', 'giới tính', 'định danh',
+    'căn cước', 'điện thoại', 'thư điện tử', 'email',
+    'cơ quan', 'thực hiện', 'tiếp nhận', 'địa chỉ',
+    'nơi thường trú', 'nơi tạm trú', 'lý do cấp', 'loại hồ sơ',
+    'dịch vụ công', 'bộ công an', 'cơ quan công an', 'công an tp',
+    'công an tỉnh', 'công an thành phố', 'công an quận', 'công an huyện',
+    'công an phường', 'công an xã', 'công an thị', 'thủ tục',
+    'tiếng việt', 'hướng dẫn', 'trang chủ', 'đăng xuất',
+    'đăng nhập', 'tài khoản', 'quản lý hồ sơ', 'tra cứu',
+    'nộp hồ sơ', 'phản ánh', 'đánh giá',
+    'hỏi đáp', 'hỗ trợ', 'kết quả', 'tiếp theo',
+    'quay lại', 'thêm tài liệu', 'giọng nói', 'chưa phát hiện',
+    'đồng bộ', 'autoticket', 'kiosk', 'cấp đổi thẻ', 'thông báo'
+  ];
+
+  const OTHER_PERSON_CONTEXT_RE = /(?:chủ hộ|tên cha|họ tên cha|họ, chữ đệm và tên cha|tên mẹ|họ tên mẹ|họ, chữ đệm và tên mẹ|tên vợ|tên chồng|người cần cấp đổi)/i;
+  const BAD_NAME_PUNCT_RE = /[0-9,./\\@#$%^&()_+=\[\]{};:"<>?!~`×÷]/;
+  const VALID_NAME_CHARS_RE = /^[A-Za-z\u00C0-\u024F\u0300-\u036F\u1E00-\u1EFF\s'-]+$/;
+  const HAS_LETTER_RE = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/;
+
+  function normalizeCitizenName(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, ' ')
+      .replace(/[👤⌵▼▾▴▲▶◀*•|:]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+  }
+
+  function isValidCitizenName(raw) {
+    if (!raw || typeof raw !== 'string') return false;
+    const rawNfc = raw.normalize('NFC').replace(/[\u200B-\u200D\uFEFF\u00A0]/g, ' ').trim();
+    if (!rawNfc || BAD_NAME_PUNCT_RE.test(rawNfc)) return false;
+
+    const clean = normalizeCitizenName(rawNfc);
+    if (clean.length < 4 || clean.length > 80) return false;
+    if (!VALID_NAME_CHARS_RE.test(clean)) return false;
+
+    const words = clean.split(' ').filter(w => w.length > 0 && HAS_LETTER_RE.test(w));
+    if (words.length < 2 || words.length > 8) return false;
+
+    const low = clean.toLowerCase();
+    for (let i = 0; i < FORBIDDEN_NAME_PHRASES.length; i++) {
+      if (low.includes(FORBIDDEN_NAME_PHRASES[i])) return false;
+    }
+    return true;
+  }
+
   function getLoggedInCitizenName() {
     try {
-      // 1. Quét menu tài khoản ở góc trên bên phải (e.g., "👤 TRẦN CHÍ LINH ⌵" hoặc "👤 Nguyễn Minh Ngọc ⌵")
-      const userCandidates = document.querySelectorAll('.user-info, .account-name, [class*="user"], [class*="account"], a, span, button, div');
+      // 1. Quét menu tài khoản ở góc trên bên phải (hỗ trợ họ tên 2-8+ từ, tối đa 80 ký tự)
+      const userCandidates = document.querySelectorAll('header a, header span, header button, header div, nav a, nav span, nav button, nav div, .user-info, .account-name, [class*="user"], [class*="account"], button, a, span');
       for (const el of userCandidates) {
-        const text = (el.innerText || el.textContent || '').trim();
-        if (text.includes('👤') || text.includes('⌵') || text.includes('▼')) {
-          const clean = text.replace(/👤|⌵|▼/g, '').replace(/Công dân|Xin chào|Chào/gi, '').trim().toUpperCase();
-          if (clean.length >= 4 && clean.length <= 40 && clean.includes(' ') &&
-              !clean.includes('TIẾNG VIỆT') && !clean.includes('BỘ CÔNG AN') && !clean.includes('DỊCH VỤ') && !clean.includes('THỦ TỤC')) {
-            return clean;
-          }
-        }
-        const m = text.match(/(?:👤|\b)(?:Công dân|Xin chào|Chào)?\s*([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4})/);
-        if (m && m[1] && m[1].length >= 5) {
-          const upper = m[1].toUpperCase();
-          if (!upper.includes('DỊCH VỤ') && !upper.includes('BỘ CÔNG AN') && !upper.includes('THỦ TỤC')) {
-            return upper;
-          }
+        if (el.children && el.children.length > 3) continue;
+        const rawText = (el.innerText || el.textContent || '').trim();
+        if (!rawText || rawText.length > 100) continue;
+
+        const hasAccountMarker = rawText.includes('👤') || rawText.includes('⌵') || rawText.includes('▼') || rawText.includes('▾') ||
+                                 (el.closest && el.closest('header, nav, .user-info, .account-name, [class*="user"], [class*="account"]'));
+        if (!hasAccountMarker) continue;
+
+        const stripped = rawText
+          .replace(/👤|⌵|▼|▾/g, ' ')
+          .replace(/^\s*(?:Công\s*dân|Xin\s*chào|Chào)\b\s*[:\-]?\s*/i, '')
+          .trim();
+
+        if (isValidCitizenName(stripped)) {
+          return normalizeCitizenName(stripped);
         }
       }
     } catch (e) {}
@@ -108,16 +164,17 @@
       const allInputs = document.querySelectorAll('input, select, textarea');
       for (const input of allInputs) {
         const val = (input.value || '').trim();
-        if (val.length >= 4 && val.length <= 40 && val.includes(' ') && !val.match(/[0-9\/\.\@]/)) {
-          const context = ((input.placeholder || '') + ' ' + (input.name || '') + ' ' + (input.id || '') + ' ' + (input.getAttribute('aria-label') || '')).toLowerCase();
-          if (context.includes('họ') || context.includes('tên') || context.includes('người kê khai') || context.includes('người nộp')) {
-            return val.toUpperCase();
+        if (!val || val === (input.placeholder || '').trim()) continue;
+        const context = ((input.placeholder || '') + ' ' + (input.name || '') + ' ' + (input.id || '') + ' ' + (input.getAttribute('aria-label') || '')).toLowerCase();
+        if ((context.includes('họ') || context.includes('tên') || context.includes('người kê khai') || context.includes('người nộp')) && !OTHER_PERSON_CONTEXT_RE.test(context)) {
+          if (isValidCitizenName(val)) {
+            return normalizeCitizenName(val);
           }
         }
       }
     } catch (e) {}
 
-    return 'TRẦN CHÍ LINH';
+    return '';
   }
 
   // ========================================================
@@ -189,7 +246,8 @@
     else if (dossierCode.includes('_')) dossierCode = dossierCode.split('_')[0].toUpperCase();
 
     const onDetail = isDetailScreen();
-    const finalName = citizenName || getLoggedInCitizenName();
+    const rawCandidateName = citizenName || getLoggedInCitizenName();
+    const finalName = isValidCitizenName(rawCandidateName) ? normalizeCitizenName(rawCandidateName) : 'NGƯỜI NỘP HỒ SƠ';
     const finalProc = procedureName || 'Cấp đổi thẻ căn cước công dân';
     const finalAgency = agency || 'Công an Tp. Cần Thơ';
     const newToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('st_' + Date.now() + '_' + Math.random().toString(16).substring(2, 8));
@@ -702,48 +760,75 @@
         } catch (e) {}
       }
 
-      const allInputs = Array.from(document.querySelectorAll('input, select, textarea, [role="textbox"], .form-control, div[class*="value"], span[class*="value"]'));
+      // Xóa cache tên bị nhiễm nhãn cũ (nếu có từ phiên trước)
+      try {
+        const cachedName = sessionStorage.getItem('AUTOTICKET_ACTIVE_NAME');
+        if (cachedName && !isValidCitizenName(cachedName)) {
+          sessionStorage.removeItem('AUTOTICKET_ACTIVE_NAME');
+        }
+      } catch (e) {}
 
-      for (const el of allInputs) {
-        const val = (el.value || el.getAttribute('value') || el.defaultValue || el.innerText || el.textContent || '').trim();
-        if (!val) continue;
-
-        let context = '';
+      function buildTightFieldContext(el) {
+        let ctx = '';
         if (el.id) {
           const lbl = document.querySelector(`label[for="${el.id}"]`);
-          if (lbl) context += ' ' + (lbl.innerText || lbl.textContent || '');
+          if (lbl) ctx += ' ' + (lbl.innerText || lbl.textContent || '');
+        }
+        if (el.previousElementSibling && el.previousElementSibling.tagName === 'LABEL') {
+          ctx += ' ' + (el.previousElementSibling.innerText || el.previousElementSibling.textContent || '');
         }
 
         let parent = el.parentElement;
         let depth = 0;
         while (parent && depth < 3) {
+          // Dừng leo cây nếu container chứa nhiều hơn 1 ô nhập liệu để tránh nhiễu nhãn (vd: 'cha/mẹ', 'chủ hộ') từ khối khác
+          if (depth > 0 && parent.querySelectorAll('input, select, textarea').length > 1) {
+            break;
+          }
           const clone = parent.cloneNode(true);
           clone.querySelectorAll('input, select, textarea').forEach(i => i.remove());
-          context += ' ' + (clone.innerText || clone.textContent || '');
+          ctx += ' ' + (clone.innerText || clone.textContent || '');
           parent = parent.parentElement;
           depth++;
         }
 
-        context += ' ' + (el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
-        context = context.toLowerCase().replace(/\s+/g, ' ');
+        ctx += ' ' + (el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
+        return ctx.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+      }
+
+      // B1. Ưu tiên đọc trực tiếp từ thẻ nhập liệu thực (<input>, <textarea>, <select>, [role="textbox"])
+      const nativeInputs = Array.from(document.querySelectorAll('input, select, textarea, [role="textbox"]'));
+      for (const el of nativeInputs) {
+        let val = '';
+        if (el.tagName === 'SELECT') {
+          val = (el.options && el.selectedIndex >= 0) ? (el.options[el.selectedIndex].text || el.value || '') : (el.value || '');
+        } else if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+          val = (el.value || el.getAttribute('value') || '').trim();
+        } else {
+          if (el.querySelector('input, select, textarea, label')) continue;
+          val = (el.innerText || el.textContent || '').trim();
+        }
+
+        val = val.trim();
+        if (!val) continue;
+        if (el.placeholder && val.toLowerCase() === el.placeholder.trim().toLowerCase()) continue;
+
+        const context = buildTightFieldContext(el);
 
         // --- MATCH CITIZEN NAME ---
         if (!citizenName) {
           const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('họ, chữ đệm') || context.includes('chữ đệm') || context.includes('người nộp') || context.includes('người kê khai');
-          const isNotHouseholdHead = !context.includes('chủ hộ') && !context.includes('cha') && !context.includes('mẹ') && !context.includes('vợ') && !context.includes('chồng');
-          
-          if (isNameLabel && isNotHouseholdHead) {
-            if (!val.match(/^[0-9\/\-\.]+$/) && val.length >= 4 && val.length <= 50) {
-              citizenName = val.toUpperCase();
-            }
+          const isNotHouseholdHead = !OTHER_PERSON_CONTEXT_RE.test(context);
+
+          if (isNameLabel && isNotHouseholdHead && isValidCitizenName(val)) {
+            citizenName = normalizeCitizenName(val);
           }
         }
 
         // --- MATCH CCCD ---
         if (!cccd && val.match(/^0[0-9]{11}$/)) {
           const isCccdLabel = context.includes('định danh') || context.includes('cccd') || context.includes('đdcn') || context.includes('cmnd');
-          const isNotHouseholdHead = !context.includes('chủ hộ');
-          if (isCccdLabel && isNotHouseholdHead) {
+          if (isCccdLabel && !context.includes('chủ hộ')) {
             cccd = val;
           }
         }
@@ -765,19 +850,97 @@
         }
       }
 
-      // Step C: Fallbacks from visible text
+      // B2. Quét đối chiếu nhãn <-> phần tử hiển thị chỉ-đọc (khi màn hình chi tiết render dạng div/span/td)
       if (!citizenName) {
-        const nameMatches = pageText.match(/(?:Họ, chữ đệm và tên|Họ và tên|Họ tên|Người nộp|Người kê khai)\s*[:\*\-]?\s*([A-ZÀ-Ỹ\s]{4,35})/i);
-        if (nameMatches && nameMatches[1]) {
-          const cand = nameMatches[1].trim().split('\n')[0].trim();
-          if (cand.length >= 4 && !cand.toLowerCase().includes('ngày')) {
-            citizenName = cand.toUpperCase();
+        const valueControls = Array.from(document.querySelectorAll('.form-control, div[class*="value"], span[class*="value"], td[class*="value"], p[class*="value"]'));
+        for (const el of valueControls) {
+          if (el.querySelector('input, select, textarea, label')) continue;
+          const val = (el.innerText || el.textContent || '').trim();
+          if (!val || !isValidCitizenName(val)) continue;
+          const context = buildTightFieldContext(el);
+          const isNameLabel = context.includes('họ và tên') || context.includes('họ tên') || context.includes('họ, chữ đệm') || context.includes('chữ đệm') || context.includes('người nộp') || context.includes('người kê khai');
+          if (isNameLabel && !OTHER_PERSON_CONTEXT_RE.test(context)) {
+            citizenName = normalizeCitizenName(val);
+            break;
+          }
+        }
+      }
+
+      // B3. Tìm trực tiếp theo nhãn DOM -> phần tử giá trị liền kề trong cùng nhóm trường
+      if (!citizenName) {
+        const labelNodes = Array.from(document.querySelectorAll('label, th, td, span, div, p'));
+        for (const lbl of labelNodes) {
+          if (lbl.children && lbl.children.length > 2) continue;
+          const lblTxt = (lbl.innerText || lbl.textContent || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+          if (!lblTxt || lblTxt.length > 45) continue;
+          if (!/^(?:họ,\s*chữ\s*đệm\s*và\s*tên|họ\s*và\s*tên|họ\s*tên|người\s*nộp|người\s*kê\s*khai)\s*[:\*\-]*$/.test(lblTxt)) continue;
+
+          const container = lbl.closest('.form-group, .ant-form-item, .el-form-item, .row, tr, td') || lbl.parentElement;
+          if (container) {
+            const innerInput = container.querySelector('input, textarea, select');
+            if (innerInput) {
+              const v = (innerInput.value || '').trim();
+              if (isValidCitizenName(v)) {
+                citizenName = normalizeCitizenName(v);
+                break;
+              }
+            }
+            const nextSib = lbl.nextElementSibling;
+            if (nextSib) {
+              const sibInput = nextSib.querySelector ? nextSib.querySelector('input, textarea') : null;
+              const v = sibInput ? (sibInput.value || '').trim() : (nextSib.innerText || nextSib.textContent || '').trim();
+              if (isValidCitizenName(v)) {
+                citizenName = normalizeCitizenName(v);
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // Step C: Fallbacks from visible text (duyệt từng dòng, hỗ trợ tên 2-8+ từ trên dòng kế tiếp hoặc cùng dòng, không nuốt chéo dòng nhãn)
+      if (!citizenName) {
+        const textLines = pageText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (let idx = 0; idx < textLines.length; idx++) {
+          const line = textLines[idx];
+          if (OTHER_PERSON_CONTEXT_RE.test(line)) continue;
+
+          // Case C1: Nhãn và tên nằm trên cùng một dòng (vd: "Họ, chữ đệm và tên: NGUYỄN...")
+          const inlineM = line.match(/^(?:Họ,\s*chữ\s*đệm\s*và\s*tên|Họ\s*và\s*tên|Họ\s*tên|Người\s*nộp|Người\s*kê\s*khai)\s*[:\*\-]+\s*(.+)$/i);
+          if (inlineM && inlineM[1]) {
+            const cand = inlineM[1].split(/\t|\s{3,}|(?:Ngày,\s*tháng|Số\s*định\s*danh|Số\s*điện\s*thoại|Giới\s*tính)/i)[0].trim();
+            if (isValidCitizenName(cand)) {
+              citizenName = normalizeCitizenName(cand);
+              break;
+            }
+          }
+
+          // Case C2: Dòng nhãn đứng riêng (vd: "Họ, chữ đệm và tên *"), giá trị nằm ở dòng ngay sau (bỏ qua dòng chỉ chứa "*")
+          if (/^(?:Họ,\s*chữ\s*đệm\s*và\s*tên|Họ\s*và\s*tên|Họ\s*tên|Người\s*nộp|Người\s*kê\s*khai)[ \t]*[:\*\-]*$/i.test(line)) {
+            for (let offset = 1; offset <= 2 && idx + offset < textLines.length; offset++) {
+              const nextLine = textLines[idx + offset];
+              if (nextLine === '*' || nextLine === ':') continue;
+              const cand = nextLine.split(/\t|\s{3,}|(?:Ngày,\s*tháng|Số\s*định\s*danh|Số\s*điện\s*thoại|Giới\s*tính)/i)[0].trim();
+              if (isValidCitizenName(cand)) {
+                citizenName = normalizeCitizenName(cand);
+                break;
+              }
+              break;
+            }
+            if (citizenName) break;
           }
         }
       }
 
       if (!citizenName) {
-        citizenName = getLoggedInCitizenName();
+        const accName = getLoggedInCitizenName();
+        if (isValidCitizenName(accName)) {
+          citizenName = normalizeCitizenName(accName);
+        }
+      }
+
+      if (!citizenName && activeSelectedDossier && activeSelectedDossier.dossier_code === dossierCode && isValidCitizenName(activeSelectedDossier.citizen_name)) {
+        citizenName = normalizeCitizenName(activeSelectedDossier.citizen_name);
       }
 
       if (!cccd) {

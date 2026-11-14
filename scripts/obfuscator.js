@@ -156,11 +156,12 @@ function obfuscateFile(sourceCode, options = {}) {
   const stringMap = new Map();
 
   function xorEncrypt(str) {
-    let out = '';
-    for (let i = 0; i < str.length; i++) {
-      out += String.fromCharCode(str.charCodeAt(i) ^ (0x3d + (i % 5)));
+    const utf8 = Buffer.from(str, 'utf8');
+    const out = Buffer.allocUnsafe(utf8.length);
+    for (let i = 0; i < utf8.length; i++) {
+      out[i] = utf8[i] ^ (0x3d + (i % 5));
     }
-    return Buffer.from(out, 'binary').toString('base64');
+    return out.toString('base64');
   }
 
   function getPoolIndex(val) {
@@ -242,16 +243,18 @@ function obfuscateFile(sourceCode, options = {}) {
  */
 const ${poolName} = ${JSON.stringify(stringPool)};
 const ${funcName} = (function() {
+  const _td = typeof TextDecoder === 'function' ? new TextDecoder('utf-8') : null;
   const _cache = {};
   return function(_idx) {
     if (_cache[_idx] !== undefined) return _cache[_idx];
     const _item = ${poolName}[_idx];
     if (!_item) return '';
     const _raw = typeof atob === 'function' ? atob(_item) : Buffer.from(_item, 'base64').toString('binary');
-    let _out = '';
+    const _bytes = new Uint8Array(_raw.length);
     for (let _i = 0; _i < _raw.length; _i++) {
-      _out += String.fromCharCode(_raw.charCodeAt(_i) ^ (0x3d + (_i % 5)));
+      _bytes[_i] = _raw.charCodeAt(_i) ^ (0x3d + (_i % 5));
     }
+    const _out = _td ? _td.decode(_bytes) : Buffer.from(_bytes).toString('utf8');
     _cache[_idx] = _out;
     return _out;
   };
