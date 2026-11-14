@@ -23,10 +23,17 @@ param(
     [string]$StationName = "Kiosk Công an Tp. Cần Thơ",
 
     [Parameter(Mandatory=$false)]
-    [string]$SecretKey = "SK_4ca68e9ea31b3833f9d7ccf658dc2e76"
+    [string]$SecretKey = "SK_4ca68e9ea31b3833f9d7ccf658dc2e76",
+
+    [Parameter(Mandatory=$false)]
+    [string]$ScheduleType = "T2_T6" # "T2_T6" (Hành chính T2-T6: 7-11h, 13-17h) hoặc "T7_CN" (Cuối tuần T7-CN: 7-20h)
 )
 
 $ErrorActionPreference = "Stop"
+
+$isWeekend = ($ScheduleType -match "T7|CN|WEEKEND")
+$packFolder = if ($isWeekend) { "KIOSK_UPDATE_PACK_T7_CN" } else { "KIOSK_UPDATE_PACK_T2_T6" }
+$scheduleLabel = if ($isWeekend) { "Cuối Tuần (Thứ 7 - CN: 07:00 - 20:00)" } else { "Hành Chính (Thứ 2 - T6: 7-11h, 13-17h)" }
 
 Write-Host "==========================================================================" -ForegroundColor Red
 Write-Host "  AutoTicket Enterprise v2 - Triển Khai Trạm Kiosk Tự Động (60 Giây)      " -ForegroundColor Yellow
@@ -56,13 +63,14 @@ if (-not (Test-Path $installDir)) {
 }
 
 # 3. Generate config.json
-Write-Host "`n[3/5] Tạo file cấu hình config.json..." -ForegroundColor Cyan
+Write-Host "`n[3/6] Tạo file cấu hình config.json (Lịch: $scheduleLabel)..." -ForegroundColor Cyan
 $configObj = @{
     kiosk_id = $KioskId
     secret_key = $SecretKey
     agency = $Agency
     station_name = $StationName
     printer_name = $selectedPrinterName
+    schedule_type = if ($isWeekend) { "T7_CN" } else { "WEEKDAY" }
     emqx = @{
         host = "y79b12d1.ala.eu-central-1.emqxsl.com"
         port = 8084
@@ -79,8 +87,11 @@ Set-Content -Path $configPath -Value $configJson -Encoding UTF8
 Write-Host " -> Đã lưu cấu hình tại: $configPath" -ForegroundColor Green
 
 # 4. Copy Binary Executable
-Write-Host "`n[4/5] Sao chép tệp thực thi AutoTicketAgent.exe..." -ForegroundColor Cyan
-$sourceBin = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK\AutoTicketAgent.exe"
+Write-Host "`n[4/6] Sao chép tệp thực thi AutoTicketAgent.exe..." -ForegroundColor Cyan
+$sourceBin = Join-Path $PSScriptRoot "$packFolder\AutoTicketAgent.exe"
+if (-not (Test-Path $sourceBin)) {
+    $sourceBin = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK_T2_T6\AutoTicketAgent.exe"
+}
 if (-not (Test-Path $sourceBin)) {
     $sourceBin = Join-Path $PSScriptRoot "..\AutoTicketAgent.exe"
 }
@@ -88,7 +99,7 @@ $targetBin = Join-Path $installDir "AutoTicketAgent.exe"
 
 if (Test-Path $sourceBin) {
     Copy-Item -Path $sourceBin -Destination $targetBin -Force
-    Write-Host " -> Đã sao chép AutoTicketAgent.exe (71KB Native Standalone)" -ForegroundColor Green
+    Write-Host " -> Đã sao chép AutoTicketAgent.exe (Native Standalone)" -ForegroundColor Green
 } else {
     Write-Host " -> CẢNH BÁO: Chưa tìm thấy AutoTicketAgent.exe tại nguồn. Vui lòng kiểm tra lại." -ForegroundColor Yellow
 }
@@ -122,17 +133,23 @@ Write-Host "`n[6/6] Chuẩn hóa trình duyệt Microsoft Edge làm mặc địn
 
 # Copy Extension to permanent ProgramData location
 $targetExtDir = Join-Path $installDir "extension"
-$sourceExtDir = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK\extension"
+$sourceExtDir = Join-Path $PSScriptRoot "$packFolder\extension"
+if (-not (Test-Path $sourceExtDir)) {
+    $sourceExtDir = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK_T2_T6\extension"
+}
 if (-not (Test-Path $sourceExtDir)) {
     $sourceExtDir = Join-Path $PSScriptRoot "..\extension"
 }
 if (Test-Path $sourceExtDir) {
     Copy-Item -Path $sourceExtDir -Destination $targetExtDir -Recurse -Force
-    Write-Host " -> Đã sao chép Extension vào: $targetExtDir" -ForegroundColor Green
+    Write-Host " -> Đã sao chép Extension ($scheduleLabel) vào: $targetExtDir" -ForegroundColor Green
 }
 
 # Copy Edge launcher bat
-$launcherBatSource = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK\start_edge_kiosk.bat"
+$launcherBatSource = Join-Path $PSScriptRoot "$packFolder\start_edge_kiosk.bat"
+if (-not (Test-Path $launcherBatSource)) {
+    $launcherBatSource = Join-Path $PSScriptRoot "KIOSK_UPDATE_PACK_T2_T6\start_edge_kiosk.bat"
+}
 if (Test-Path $launcherBatSource) {
     Copy-Item -Path $launcherBatSource -Destination (Join-Path $installDir "start_edge_kiosk.bat") -Force
 }
@@ -186,6 +203,7 @@ try {
 Write-Host "`n==========================================================================" -ForegroundColor Red
 Write-Host " HOÀN TẤT TRIỂN KHAI TRẠM KIOSK THÀNH CÔNG!" -ForegroundColor Green
 Write-Host " Kiosk ID        : $KioskId" -ForegroundColor White
+Write-Host " Lịch phục vụ    : $scheduleLabel" -ForegroundColor Yellow
 Write-Host " Thư mục cài đặt : $installDir" -ForegroundColor White
 Write-Host " Máy in nhiệt    : $selectedPrinterName" -ForegroundColor White
 Write-Host " Trình duyệt     : Microsoft Edge (Tối ưu hóa Kiosk App & Chặn sleep tab)" -ForegroundColor White

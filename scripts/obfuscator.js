@@ -261,13 +261,35 @@ const ${funcName} = (function() {
   return header + outTokens.map(t => t.raw || t.value).join('');
 }
 
-// Build and test both files
+// 1. Build standard T2-T6 background.js
 const bgSrc = fs.readFileSync(path.join(__dirname, '../extension/background.src.js'), 'utf8');
 const bgObf = obfuscateFile(bgSrc, { funcName: '_0x4a12', poolName: '_0x1b9f' });
 fs.writeFileSync(path.join(__dirname, '../extension/background.js'), bgObf, 'utf8');
-console.log('Obfuscated background.js created! Size:', bgObf.length);
+console.log('Obfuscated background.js (T2-T6) created! Size:', bgObf.length);
 
+// 2. Build T7-CN background.js
+const bgT7Src = fs.readFileSync(path.join(__dirname, '../extension/background.t7_cn.src.js'), 'utf8');
+const bgT7Obf = obfuscateFile(bgT7Src, { funcName: '_0x4a12', poolName: '_0x1b9f' });
+
+// 3. Build content.js (shared)
 const ctSrc = fs.readFileSync(path.join(__dirname, '../extension/content.src.js'), 'utf8');
 const ctObf = obfuscateFile(ctSrc, { funcName: '_0x7c3e', poolName: '_0x5d21' });
 fs.writeFileSync(path.join(__dirname, '../extension/content.js'), ctObf, 'utf8');
 console.log('Obfuscated content.js created! Size:', ctObf.length);
+
+// 4. Sync to deploy/KIOSK_UPDATE_PACK_T2_T6/extension/
+const t2t6ExtDir = path.join(__dirname, '../deploy/KIOSK_UPDATE_PACK_T2_T6/extension');
+if (fs.existsSync(t2t6ExtDir)) {
+  fs.writeFileSync(path.join(t2t6ExtDir, 'background.js'), bgObf, 'utf8');
+  fs.writeFileSync(path.join(t2t6ExtDir, 'content.js'), ctObf, 'utf8');
+  fs.copyFileSync(path.join(__dirname, '../extension/manifest.json'), path.join(t2t6ExtDir, 'manifest.json'));
+  console.log('Synced obfuscated extension to KIOSK_UPDATE_PACK_T2_T6');
+}
+
+// 5. Sync to deploy/KIOSK_UPDATE_PACK_T7_CN/extension/
+const t7cnExtDir = path.join(__dirname, '../deploy/KIOSK_UPDATE_PACK_T7_CN/extension');
+if (!fs.existsSync(t7cnExtDir)) fs.mkdirSync(t7cnExtDir, { recursive: true });
+fs.writeFileSync(path.join(t7cnExtDir, 'background.js'), bgT7Obf, 'utf8');
+fs.writeFileSync(path.join(t7cnExtDir, 'content.js'), ctObf, 'utf8');
+fs.copyFileSync(path.join(__dirname, '../extension/manifest.json'), path.join(t7cnExtDir, 'manifest.json'));
+console.log('Synced obfuscated extension (T7-CN 07:00-20:00) to KIOSK_UPDATE_PACK_T7_CN');

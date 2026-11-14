@@ -36,6 +36,7 @@ namespace AutoTicket.NativeAgent
         public string emqx_pass = "DF6C4483BB7327C287@Ki";
         public int local_port = 8765;
         public bool silent_mode = false;
+        public string schedule_type = "WEEKDAY"; // "WEEKDAY" (T2-T6: 7-11h, 13-17h) or "T7_CN" (T7-CN: 7-20h)
     }
 
     public class DossierInfo
@@ -398,14 +399,32 @@ namespace AutoTicket.NativeAgent
         public static bool IsWorkingHours()
         {
             DateTime now = DateTime.Now;
-            if (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday)
-                return false;
-            TimeSpan t = now.TimeOfDay;
-            TimeSpan mStart = new TimeSpan(7, 0, 0);
-            TimeSpan mEnd = new TimeSpan(11, 0, 0);
-            TimeSpan aStart = new TimeSpan(13, 0, 0);
-            TimeSpan aEnd = new TimeSpan(17, 0, 0);
-            return (t >= mStart && t < mEnd) || (t >= aStart && t < aEnd);
+            string st = (_config != null && !string.IsNullOrEmpty(_config.schedule_type)) 
+                ? _config.schedule_type.ToUpperInvariant() 
+                : "WEEKDAY";
+
+            if (st == "WEEKEND" || st == "T7_CN" || st == "T7-CN" || st == "SAT_SUN")
+            {
+                // Lịch làm việc cuối tuần: Thứ 7 đến Chủ nhật, từ 7h sáng đến 20h tối
+                if (now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday)
+                    return false;
+                TimeSpan t = now.TimeOfDay;
+                TimeSpan start = new TimeSpan(7, 0, 0);
+                TimeSpan end = new TimeSpan(20, 0, 0);
+                return (t >= start && t < end);
+            }
+            else
+            {
+                // Lịch làm việc hành chính: Thứ 2 đến Thứ 6, sáng 7-11h, chiều 13-17h
+                if (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday)
+                    return false;
+                TimeSpan t = now.TimeOfDay;
+                TimeSpan mStart = new TimeSpan(7, 0, 0);
+                TimeSpan mEnd = new TimeSpan(11, 0, 0);
+                TimeSpan aStart = new TimeSpan(13, 0, 0);
+                TimeSpan aEnd = new TimeSpan(17, 0, 0);
+                return (t >= mStart && t < mEnd) || (t >= aStart && t < aEnd);
+            }
         }
 
         private static void Main(string[] args)
@@ -505,7 +524,7 @@ namespace AutoTicket.NativeAgent
 
             LoadConfig();
 
-            // 2. Check if developer requested explicit debug/show mode via CLI
+            // 2. Check if developer requested explicit debug/show mode or weekend schedule via CLI
             bool keepOpen = false;
             if (args != null)
             {
@@ -515,7 +534,10 @@ namespace AutoTicket.NativeAgent
                     if (low == "--show" || low == "-v" || low == "/show" || low == "--debug")
                     {
                         keepOpen = true;
-                        break;
+                    }
+                    if (low == "--weekend" || low == "--t7-cn" || low == "-w" || low == "/weekend" || low == "/t7-cn")
+                    {
+                        _config.schedule_type = "T7_CN";
                     }
                 }
             }
@@ -528,16 +550,29 @@ namespace AutoTicket.NativeAgent
             catch { }
 
             bool isWork = IsWorkingHours();
+            string sched = (_config != null && !string.IsNullOrEmpty(_config.schedule_type)) 
+                ? _config.schedule_type.ToUpperInvariant() 
+                : "WEEKDAY";
 
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("==================================================================");
             Console.WriteLine("                  AUTOTICKET V2 - TÂN HƯNG PHÁT                   ");
             Console.WriteLine("==================================================================");
             Console.ForegroundColor = ConsoleColor.White;
-            Console.WriteLine("  LỊCH LÀM VIỆC HÀNH CHÍNH:");
-            Console.WriteLine("  - Thứ Hai đến Thứ Sáu hàng tuần");
-            Console.WriteLine("  - Buổi Sáng : 07:00 - 11:00");
-            Console.WriteLine("  - Buổi Chiều: 13:00 - 17:00\n");
+
+            if (sched == "WEEKEND" || sched == "T7_CN" || sched == "T7-CN" || sched == "SAT_SUN")
+            {
+                Console.WriteLine("  LỊCH LÀM VIỆC CUỐI TUẦN (THỨ 7 - CHỦ NHẬT):");
+                Console.WriteLine("  - Thứ Bảy và Chủ Nhật hàng tuần");
+                Console.WriteLine("  - Thời gian phục vụ: 07:00 - 20:00 (Liên tục)\n");
+            }
+            else
+            {
+                Console.WriteLine("  LỊCH LÀM VIỆC HÀNH CHÍNH:");
+                Console.WriteLine("  - Thứ Hai đến Thứ Sáu hàng tuần");
+                Console.WriteLine("  - Buổi Sáng : 07:00 - 11:00");
+                Console.WriteLine("  - Buổi Chiều: 13:00 - 17:00\n");
+            }
 
             if (isWork)
             {
@@ -639,6 +674,7 @@ namespace AutoTicket.NativeAgent
                         if (dict.ContainsKey("printer_name")) _config.printer_name = dict["printer_name"].ToString();
                         if (dict.ContainsKey("secret_key")) _config.secret_key = dict["secret_key"].ToString();
                         if (dict.ContainsKey("silent_mode")) _config.silent_mode = Convert.ToBoolean(dict["silent_mode"]);
+                        if (dict.ContainsKey("schedule_type")) _config.schedule_type = dict["schedule_type"].ToString();
                         if (dict.ContainsKey("emqx"))
                         {
                             var emqx = dict["emqx"] as Dictionary<string, object>;

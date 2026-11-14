@@ -12,7 +12,9 @@ set WB=C:\Windows\Microsoft.NET\assembly\GAC_MSIL\WindowsBase\v4.0_4.0.0.0__31bf
 if %ERRORLEVEL% EQU 0 (
     echo [BUILD SUCCESS] AutoTicketAgent.exe compiled successfully!
     copy /Y AutoTicketAgent.exe ..\AutoTicketAgent.exe
-    copy /Y AutoTicketAgent.exe ..\deploy\KIOSK_UPDATE_PACK\AutoTicketAgent.exe
+    if exist "..\deploy\KIOSK_UPDATE_PACK_T2_T6" copy /Y AutoTicketAgent.exe ..\deploy\KIOSK_UPDATE_PACK_T2_T6\AutoTicketAgent.exe
+    if exist "..\deploy\KIOSK_UPDATE_PACK_T7_CN" copy /Y AutoTicketAgent.exe ..\deploy\KIOSK_UPDATE_PACK_T7_CN\AutoTicketAgent.exe
+    if exist "..\deploy\KIOSK_UPDATE_PACK" copy /Y AutoTicketAgent.exe ..\deploy\KIOSK_UPDATE_PACK\AutoTicketAgent.exe
 ) else (
     echo [BUILD FAILED] Compilation error.
 )

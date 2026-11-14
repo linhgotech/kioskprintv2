@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "AutoTicket - DOM Scraper & Cloud Bridge",
+  "version": "2.1.0",
+  "description": "Silent DOM Scraper bridging Kiosk Public Service Portal to Background Agent and Cloud IoT",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "*://*.dancuquocgia.gov.vn/*",
+    "*://*.dichvucong.gov.vn/*",
+    "*://*.bocongan.gov.vn/*",
+    "*://*/portal/*",
+    "*://*/motcua/*",
+    "*://*/dvc/*",
+    "*://127.0.0.1/*",
+    "*://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {}
+}
